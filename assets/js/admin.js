@@ -1,4 +1,4 @@
-﻿﻿import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-app.js";
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-app.js";
 import { getDatabase, ref, onValue, set, push, remove } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-database.js";
 import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-auth.js";
 
@@ -48,8 +48,103 @@ const ALL_CARDS = [
   { id: 'CP',         name: 'Upcoming CP',        icon: 'fa-trophy',               cat: 'competitive' }
 ];
 
+const AUTO_OPEN_EXCLUDED = new Set(['UPDATE']);
 let cardLayout = null;   // [{id, hidden}]
 let dragIndex = null;
+let currentAutoOpenCard = '';
+
+function getAutoOpenEligibleCards() {
+  const source = Array.isArray(cardLayout)
+    ? cardLayout
+    : ALL_CARDS.map(c => ({ id: c.id, hidden: false }));
+
+  return source
+    .filter(entry => !entry.hidden && !AUTO_OPEN_EXCLUDED.has(entry.id))
+    .map(entry => ALL_CARDS.find(c => c.id === entry.id))
+    .filter(Boolean);
+}
+
+function showAutoOpenFeedback(kind, message) {
+  const box = document.getElementById('autoOpenFeedback');
+  if (!box) return;
+  const color = kind === 'err' ? '#f87171' : '#34d399';
+  const icon = kind === 'err' ? 'fa-circle-exclamation' : 'fa-circle-check';
+  box.style.display = 'block';
+  box.style.color = color;
+  box.innerHTML = `<i class="fa-solid ${icon}"></i> ${escapeHtml(message)}`;
+}
+
+window.renderAutoOpenOptions = function (preserveDraft = false) {
+  const select = document.getElementById('autoOpenCardSelect');
+  const badge = document.getElementById('autoOpenStatusBadge');
+  const clearBtn = document.getElementById('clearAutoOpenBtn');
+  if (!select) return;
+
+  const eligible = getAutoOpenEligibleCards();
+  const previousDraft = preserveDraft ? select.value : currentAutoOpenCard;
+
+  select.innerHTML = '<option value="">Off (Normal Portal View)</option>' +
+    eligible.map(c => `<option value="${c.id}">${escapeHtml(c.name)}</option>`).join('');
+
+  const canSelect = eligible.some(c => c.id === previousDraft);
+  select.value = canSelect ? previousDraft : '';
+
+  const activeMeta = eligible.find(c => c.id === currentAutoOpenCard);
+  if (badge) {
+    if (activeMeta) {
+      badge.textContent = 'Active: ' + activeMeta.name;
+      badge.classList.add('is-active');
+    } else {
+      badge.textContent = 'Off';
+      badge.classList.remove('is-active');
+    }
+  }
+  if (clearBtn) {
+    clearBtn.style.display = currentAutoOpenCard ? 'inline-flex' : 'none';
+  }
+};
+
+async function persistAutoOpenCard(cardId) {
+  const saveBtn = document.getElementById('saveAutoOpenBtn');
+  const clearBtn = document.getElementById('clearAutoOpenBtn');
+  if (saveBtn) {
+    saveBtn.disabled = true;
+    saveBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Saving...';
+  }
+  if (clearBtn) clearBtn.disabled = true;
+
+  try {
+    await set(ref(db, 'portalConfig/autoOpenCard'), cardId || null);
+    currentAutoOpenCard = cardId || '';
+    window.renderAutoOpenOptions(false);
+    window.renderCardLayout();
+    const meta = ALL_CARDS.find(c => c.id === currentAutoOpenCard);
+    showAutoOpenFeedback(
+      'ok',
+      meta
+        ? `Saved! Portal khullei "${meta.name}" auto-open hobe.`
+        : 'Auto-Open turned off. Normal portal view active.'
+    );
+  } catch (err) {
+    showAutoOpenFeedback('err', 'Save failed: ' + err.message);
+  } finally {
+    if (saveBtn) {
+      saveBtn.disabled = false;
+      saveBtn.innerHTML = '<i class="fa-solid fa-check"></i> Apply';
+    }
+    if (clearBtn) clearBtn.disabled = false;
+  }
+}
+
+window.saveAutoOpenCard = function () {
+  const select = document.getElementById('autoOpenCardSelect');
+  const chosenId = select ? select.value : '';
+  return persistAutoOpenCard(chosenId);
+};
+
+window.clearAutoOpenCard = function () {
+  return persistAutoOpenCard('');
+};
 
 function buildLayoutFromConfig(saved) {
   // saved = array of {id, hidden} from Firebase (may be null/outdated)
@@ -79,6 +174,7 @@ window.renderCardLayout = function () {
     const meta = ALL_CARDS.find(c => c.id === entry.id);
     if (!meta) return;
 
+    const isAutoOpen = !entry.hidden && entry.id === currentAutoOpenCard;
     const row = document.createElement('div');
     row.className = 'layout-row' + (entry.hidden ? ' is-hidden' : '');
     row.draggable = true;
@@ -88,6 +184,7 @@ window.renderCardLayout = function () {
       <span class="layout-handle"><i class="fa-solid fa-grip-vertical"></i></span>
       <div class="layout-icon"><i class="fa-solid ${meta.icon}"></i></div>
       <div class="layout-name">${meta.name}</div>
+      ${isAutoOpen ? '<span class="layout-auto-badge"><i class="fa-solid fa-bolt"></i> Auto-Open</span>' : ''}
       <span class="layout-cat">${meta.cat}</span>
       <button class="layout-btn" title="Move up" onclick="moveCard(${index}, -1)"><i class="fa-solid fa-arrow-up"></i></button>
       <button class="layout-btn" title="Move down" onclick="moveCard(${index}, 1)"><i class="fa-solid fa-arrow-down"></i></button>
@@ -118,6 +215,7 @@ window.renderCardLayout = function () {
       cardLayout.splice(index, 0, moved);
       dragIndex = null;
       window.renderCardLayout();
+      window.renderAutoOpenOptions(true);
     });
 
     box.appendChild(row);
@@ -131,11 +229,13 @@ window.moveCard = function (index, dir) {
   cardLayout[index] = cardLayout[target];
   cardLayout[target] = tmp;
   window.renderCardLayout();
+  window.renderAutoOpenOptions(true);
 };
 
 window.toggleCardHidden = function (index) {
   cardLayout[index].hidden = !cardLayout[index].hidden;
   window.renderCardLayout();
+  window.renderAutoOpenOptions(true);
 };
 
 window.saveCardLayout = async function () {
@@ -144,6 +244,14 @@ window.saveCardLayout = async function () {
   btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Saving...';
   try {
     await set(ref(db, 'portalConfig/cards'), cardLayout);
+    // If the currently auto-open card was hidden, automatically disable auto-open
+    const autoOpenEntry = cardLayout.find(e => e.id === currentAutoOpenCard);
+    if (currentAutoOpenCard && autoOpenEntry && autoOpenEntry.hidden) {
+      await set(ref(db, 'portalConfig/autoOpenCard'), null);
+      currentAutoOpenCard = '';
+      window.renderAutoOpenOptions(false);
+      window.renderCardLayout();
+    }
     alert('Layout saved! User section e live update hoye jabe.');
   } catch (err) {
     alert('Save failed: ' + err.message);
@@ -157,6 +265,7 @@ window.resetCardLayout = function () {
   if (!confirm('Default order e ferot jabe (shob card visible). Sure?')) return;
   cardLayout = ALL_CARDS.map(c => ({ id: c.id, hidden: false }));
   window.renderCardLayout();
+  window.renderAutoOpenOptions(true);
 };
 onAuthStateChanged(auth, (user) => {
   if (user) {
@@ -249,8 +358,18 @@ onAuthStateChanged(auth, (user) => {
     onValue(ref(db, 'portalConfig/cards'), (snap) => {
       cardLayout = buildLayoutFromConfig(snap.val());
       window.renderCardLayout();
+      window.renderAutoOpenOptions(false);
+    });
+
+    // Startup auto-open card config
+    onValue(ref(db, 'portalConfig/autoOpenCard'), (snap) => {
+      currentAutoOpenCard = snap.exists() && snap.val() ? String(snap.val()) : '';
+      window.renderAutoOpenOptions(false);
+      window.renderCardLayout();
     });
   } else {
+    if (typeof window.closeAiCopilot === 'function') window.closeAiCopilot();
+    if (typeof window.switchAdminView === 'function') window.switchAdminView('overview');
     document.getElementById('loginScreen').style.display = 'block';
     document.getElementById('adminScreen').style.display = 'none';
   }

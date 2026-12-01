@@ -76,6 +76,48 @@ try {
   }
 } catch (e) {}
 
+// ===== Startup Auto-Open Card State =====
+const AUTO_OPEN_CACHE_KEY = 'cse57_auto_open_card';
+let liveConfigCardsReady = false;
+let liveAutoOpenReady = false;
+let livePortalDataReady = false;
+let autoOpenCardId = '';
+let hasAutoOpenedOnLoad = false;
+
+function openCardById(cardId) {
+  if (!cardId || cardId === 'UPDATE' || /^secret/i.test(cardId)) return false;
+  const cards = document.querySelectorAll('#mainGrid .card[data-id]');
+  const cardEl = Array.from(cards).find(c => c.dataset.id === cardId);
+  if (!cardEl) return false;
+  if (cardEl.classList.contains('secret-card') || cardEl.classList.contains('admin-hidden')) return false;
+  if (cardEl.tagName === 'A') return false;
+
+  // Do not interrupt if user already opened another overlay
+  if (document.querySelector('.overlay.on, .search-overlay.on, .quickbar-overlay.on')) return false;
+
+  cardEl.click();
+  return true;
+}
+
+function tryAutoOpenCard() {
+  if (hasAutoOpenedOnLoad) return;
+  if (!liveConfigCardsReady || !liveAutoOpenReady || !livePortalDataReady) return;
+
+  const trigger = () => {
+    if (hasAutoOpenedOnLoad) return;
+    hasAutoOpenedOnLoad = true;
+    if (autoOpenCardId) {
+      openCardById(autoOpenCardId);
+    }
+  };
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', trigger, { once: true });
+  } else {
+    trigger();
+  }
+}
+
 // live listener
 onValue(ref(db, 'portalConfig/cards'), (snap) => {
   const layout = snap.val();
@@ -83,6 +125,21 @@ onValue(ref(db, 'portalConfig/cards'), (snap) => {
     applyCardLayout(layout);
     try { localStorage.setItem(LAYOUT_CACHE_KEY, JSON.stringify(layout)); } catch (e) {}
   }
+  liveConfigCardsReady = true;
+  tryAutoOpenCard();
+});
+
+onValue(ref(db, 'portalConfig/autoOpenCard'), (snap) => {
+  autoOpenCardId = snap.exists() && snap.val() ? String(snap.val()) : '';
+  try {
+    if (autoOpenCardId) {
+      localStorage.setItem(AUTO_OPEN_CACHE_KEY, autoOpenCardId);
+    } else {
+      localStorage.removeItem(AUTO_OPEN_CACHE_KEY);
+    }
+  } catch (e) {}
+  liveAutoOpenReady = true;
+  tryAutoOpenCard();
 });
 
 // ===== Secret Section C =====
@@ -162,6 +219,8 @@ onValue(ref(db, 'portalData'), (snapshot) => {
     try { localStorage.setItem('cse57_offline_data', JSON.stringify(window.data)); } catch (e) {}
     cacheFilesForOffline(window.data);
   }
+  livePortalDataReady = true;
+  tryAutoOpenCard();
 });
 
 // ===== Offline File Caching (PDFs, images) =====
@@ -1396,3 +1455,24 @@ function getDeviceInfo() {
     initTracking();
   }
 })();
+
+// Offline fallback for startup auto-open card (when PWA opens without internet)
+if (!navigator.onLine) {
+  const runOfflineAutoOpen = () => {
+    setTimeout(() => {
+      if (hasAutoOpenedOnLoad) return;
+      try {
+        const cachedCard = localStorage.getItem(AUTO_OPEN_CACHE_KEY);
+        if (cachedCard) {
+          hasAutoOpenedOnLoad = true;
+          openCardById(cachedCard);
+        }
+      } catch (e) {}
+    }, 0);
+  };
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', runOfflineAutoOpen, { once: true });
+  } else {
+    runOfflineAutoOpen();
+  }
+}
