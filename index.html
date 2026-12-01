@@ -61,10 +61,10 @@
     transition: all 0.2s;
   }
   .category-filter-btn:hover {
-    border-color: rgba(163,113,247,0.4);
+    border-color: rgba(88,166,255,0.4);
     background: var(--card-hover);
   }
-  .category-filter-btn i:first-child { color: var(--accent-purple); opacity: 0.9; }
+  .category-filter-btn i:first-child { color: var(--accent-blue); opacity: 0.9; }
   .category-caret { font-size: 0.75em; color: var(--text-muted); transition: transform 0.2s; }
   .category-filter.open .category-caret { transform: rotate(180deg); }
 
@@ -110,10 +110,10 @@
   .category-option i { opacity: 0.8; width: 16px; text-align: center; }
   .category-option:hover { background: rgba(255,255,255,0.05); }
   .category-option.active {
-    background: rgba(163,113,247,0.1);
-    color: var(--accent-purple);
+    background: rgba(88,166,255,0.12);
+    color: var(--accent-blue);
   }
-  .category-option.active i { color: var(--accent-purple); opacity: 1; }
+  .category-option.active i { color: var(--accent-blue); opacity: 1; }
   .category-option .filter-count {
     font-size: 0.85em;
     padding: 1px 8px;
@@ -122,8 +122,8 @@
     color: var(--text-muted);
   }
   .category-option.active .filter-count {
-    background: rgba(163,113,247,0.18);
-    color: var(--accent-purple);
+    background: rgba(88,166,255,0.2);
+    color: var(--accent-blue);
   }
 
   /* Category badge on each card (unchanged, still used elsewhere) */
@@ -164,7 +164,7 @@
   body.light .category-dropdown-menu { background: #ffffff; border-color: #d0d7de; box-shadow: 0 8px 24px rgba(140,149,159,0.25); }
   body.light .category-option { color: #24292f; }
   body.light .category-option:hover { background: rgba(31,35,40,0.06); }
-  body.light .category-option.active { background: rgba(130,80,223,0.08); color: #8250df; }
+  body.light .category-option.active { background: rgba(9,105,218,0.08); color: #0969da; }
 
   @media(max-width:600px){
     .category-dropdown-menu { min-width: 200px; }
@@ -222,13 +222,13 @@
   transition: background 0.15s;
 }
 .notif-row:hover { background: rgba(255,255,255,0.05); }
-.notif-row.unread { background: rgba(163,113,247,0.06); }
+.notif-row.unread { background: rgba(88,166,255,0.07); }
 .notif-icon {
   width: 34px; height: 34px; flex-shrink: 0;
   border-radius: 8px;
   display: flex; align-items: center; justify-content: center;
-  background: rgba(163,113,247,0.1);
-  color: var(--accent-purple);
+  background: rgba(88,166,255,0.1);
+  color: var(--accent-blue);
   font-size: 0.9em;
 }
 .notif-text { flex: 1; min-width: 0; }
@@ -332,15 +332,15 @@ body.light .vault-run-console { background: #f6f8fa; color: #24292f; }
 }
 .vault-web-tab:hover { color: var(--text-main); }
 .vault-web-tab.active {
-  background: rgba(163,113,247,0.12);
-  color: var(--accent-purple);
-  border-color: rgba(163,113,247,0.35);
+  background: rgba(88,166,255,0.12);
+  color: var(--accent-blue);
+  border-color: rgba(88,166,255,0.35);
 }
 .vault-web-tabs .vault-run-btn { margin-left: auto; }
 #vaultWebHtml, #vaultWebCss, #vaultWebJs { min-height: 150px; }
 
 body.light .vault-web-tab { background: #f6f8fa; border-color: #d0d7de; color: #57606a; }
-body.light .vault-web-tab.active { background: rgba(130,80,223,0.08); color: #8250df; }
+body.light .vault-web-tab.active { background: rgba(9,105,218,0.08); color: #0969da; }
 </style>
 </head>
 <body class="dark">

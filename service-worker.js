@@ -1,4 +1,4 @@
-const CACHE_NAME = 'cse57c-portal-v5';
+const CACHE_NAME = 'cse57c-portal-v6';
 
 const PRECACHE_URLS = [
   './',
