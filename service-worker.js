@@ -1,4 +1,4 @@
-const CACHE_NAME = 'cse57c-portal-v4';
+const CACHE_NAME = 'cse57c-portal-v5';
 
 const PRECACHE_URLS = [
   './',
@@ -42,12 +42,28 @@ self.addEventListener('fetch', (event) => {
           caches.open(CACHE_NAME).then((cache) => cache.put(req, resClone));
           return res;
         })
-        .catch(() => caches.match('./index.html'))
+        .catch(() => caches.match(req).then((cached) => cached || caches.match('./index.html')))
     );
     return;
   }
 
   if (req.url.startsWith(self.location.origin)) {
+    const isCodeOrDoc = /\.(html|css|js|json)(\?|$)/i.test(req.url);
+    if (isCodeOrDoc) {
+      event.respondWith(
+        fetch(req)
+          .then((res) => {
+            if (res && res.ok) {
+              const resClone = res.clone();
+              caches.open(CACHE_NAME).then((cache) => cache.put(req, resClone));
+            }
+            return res;
+          })
+          .catch(() => caches.match(req))
+      );
+      return;
+    }
+
     event.respondWith(
       caches.match(req).then((cached) => {
         if (cached) return cached;

@@ -62,44 +62,46 @@
       </div>
     </div>
 
-    <!-- Header Right: Always-visible View Portal, Logout & 3-Dot Menu -->
+    <!-- Header Right: View Portal, Options (Hamburger + 3-Dot) & Logout -->
     <div class="header-right">
       <div class="header-actions">
         <a href="index.html" target="_blank" class="btn btn-secondary header-portal-btn" title="View Portal">
           <i class="fa-solid fa-arrow-up-right-from-square"></i> <span class="btn-label">View Portal</span>
         </a>
+
+        <div class="menu-wrapper">
+          <button class="btn btn-secondary menu-toggle-btn" onclick="toggleMenu()" id="hamburgerBtn" aria-label="Admin options menu" title="Admin Options">
+            <i class="fa-solid fa-bars"></i>
+            <span class="menu-btn-label">Options</span>
+            <i class="fa-solid fa-ellipsis-vertical menu-dots-icon"></i>
+          </button>
+          <div class="dropdown-menu" id="dropdownMenu">
+            <div class="dropdown-header">Admin Controls</div>
+            <button class="dropdown-item active" data-view-btn="overview" onclick="switchAdminView('overview')">
+              <i class="fa-solid fa-signal"></i> Live Overview & Sync
+            </button>
+            <button class="dropdown-item" data-view-btn="resources" onclick="switchAdminView('resources')">
+              <i class="fa-solid fa-cloud-arrow-up"></i> Manage & Add Resources
+            </button>
+            <button class="dropdown-item" data-view-btn="layout" onclick="switchAdminView('layout')">
+              <i class="fa-solid fa-table-cells-large"></i> Card Layout & Visibility
+            </button>
+            <button class="dropdown-item" data-view-btn="autoopen" onclick="switchAdminView('autoopen')">
+              <i class="fa-solid fa-up-right-from-square"></i> Startup Auto-Open Card
+            </button>
+            <button class="dropdown-item" data-view-btn="security" onclick="switchAdminView('security')">
+              <i class="fa-solid fa-lock"></i> Section C Password
+            </button>
+            <div class="dropdown-divider"></div>
+            <button class="dropdown-item" data-view-btn="ai" onclick="switchAdminView('ai')">
+              <i class="fa-solid fa-wand-magic-sparkles"></i> AI Copilot (Image Scan)
+            </button>
+          </div>
+        </div>
+
         <button class="btn header-logout-btn" onclick="logout()" title="Logout">
           <i class="fa-solid fa-right-from-bracket"></i> <span class="btn-label">Logout</span>
         </button>
-      </div>
-
-      <!-- 3-Dot Admin Options Menu -->
-      <div class="menu-wrapper">
-        <button class="hamburger-btn three-dot-btn" onclick="toggleMenu()" id="hamburgerBtn" aria-label="Admin options menu" title="Admin Options">
-          <i class="fa-solid fa-ellipsis-vertical"></i>
-        </button>
-        <div class="dropdown-menu" id="dropdownMenu">
-          <div class="dropdown-header">Admin Controls</div>
-          <button class="dropdown-item active" data-view-btn="overview" onclick="switchAdminView('overview')">
-            <i class="fa-solid fa-signal"></i> Live Overview & Sync
-          </button>
-          <button class="dropdown-item" data-view-btn="resources" onclick="switchAdminView('resources')">
-            <i class="fa-solid fa-cloud-arrow-up"></i> Manage & Add Resources
-          </button>
-          <button class="dropdown-item" data-view-btn="layout" onclick="switchAdminView('layout')">
-            <i class="fa-solid fa-table-cells-large"></i> Card Layout & Visibility
-          </button>
-          <button class="dropdown-item" data-view-btn="autoopen" onclick="switchAdminView('autoopen')">
-            <i class="fa-solid fa-up-right-from-square"></i> Startup Auto-Open Card
-          </button>
-          <button class="dropdown-item" data-view-btn="security" onclick="switchAdminView('security')">
-            <i class="fa-solid fa-lock"></i> Section C Password
-          </button>
-          <div class="dropdown-divider"></div>
-          <button class="dropdown-item dropdown-item-ai" onclick="openAiCopilot(); closeAdminMenu();">
-            <i class="fa-solid fa-wand-magic-sparkles"></i> AI Copilot (Image Scan)
-          </button>
-        </div>
       </div>
     </div>
   </header>
@@ -128,7 +130,7 @@
         </div>
       </div>
 
-      <div class="stat-box purple">
+      <div class="stat-box teal">
         <div class="stat-icon-wrap">
           <i class="fa-solid fa-layer-group"></i>
         </div>
@@ -195,6 +197,11 @@
           </div>
           <div id="classroomSyncResult" style="margin-top: 12px;"></div>
         </div>
+
+        <div style="margin-top: 14px; font-size: 0.78rem; color: var(--text-dim); display: flex; align-items: center; gap: 8px;">
+          <i class="fa-solid fa-circle-info" style="color: var(--accent-blue);"></i>
+          <span>Resources, Card Layout, Startup Auto-Open &amp; Security tools are inside <strong style="color: var(--text-muted);">Options</strong> above.</span>
+        </div>
       </section>
     </div>
   </div>
@@ -205,6 +212,7 @@
       <button class="btn btn-secondary back-overview-btn" onclick="switchAdminView('overview')">
         <i class="fa-solid fa-arrow-left"></i> Back to Overview
       </button>
+      <span class="view-title-pill">Resources</span>
     </div>
 
     <section class="admin-card">
@@ -273,7 +281,7 @@
         <div class="form-group" id="fileInputWrap" style="display:none;">
           <label><i class="fa-solid fa-file-arrow-up"></i> Choose Document or Image</label>
           <div class="file-dropzone">
-            <i class="fa-solid fa-cloud-arrow-up" style="font-size:24px; color:var(--accent-purple); margin-bottom:8px; display:block;"></i>
+            <i class="fa-solid fa-cloud-arrow-up" style="font-size:24px; color:var(--accent-blue); margin-bottom:8px; display:block;"></i>
             <input type="file" id="itemFile" accept="image/*,application/pdf">
             <div style="font-size:0.75rem; color:var(--text-muted); margin-top:4px;">Supported: PDF, JPG, PNG, WEBP (stored securely on Cloudinary)</div>
           </div>
@@ -288,7 +296,7 @@
       <div>
         <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px;">
           <div style="font-size: 0.9rem; font-weight: 600; color: var(--text-main);">
-            <i class="fa-solid fa-list-check" style="color:var(--accent-purple)"></i> Existing Items in Selected Category
+            <i class="fa-solid fa-list-check" style="color:var(--accent-blue)"></i> Existing Items in Selected Category
           </div>
         </div>
         <div class="item-list" id="itemList"></div>
@@ -302,6 +310,7 @@
       <button class="btn btn-secondary back-overview-btn" onclick="switchAdminView('overview')">
         <i class="fa-solid fa-arrow-left"></i> Back to Overview
       </button>
+      <span class="view-title-pill">Card Layout</span>
     </div>
 
     <section class="admin-card">
@@ -331,6 +340,7 @@
       <button class="btn btn-secondary back-overview-btn" onclick="switchAdminView('overview')">
         <i class="fa-solid fa-arrow-left"></i> Back to Overview
       </button>
+      <span class="view-title-pill">Startup Card</span>
     </div>
 
     <section class="admin-card">
@@ -344,7 +354,7 @@
         Automatically open a visible card when users open the portal. Closing (×) returns to the normal view.
       </div>
 
-      <div style="background: rgba(139, 92, 246, 0.06); border: 1px solid rgba(139, 92, 246, 0.25); border-radius: var(--radius-md); padding: 16px;">
+      <div style="background: rgba(56, 189, 248, 0.05); border: 1px solid rgba(56, 189, 248, 0.22); border-radius: var(--radius-md); padding: 16px;">
         <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
           <select id="autoOpenCardSelect" style="flex:1; min-width:180px; font-size:0.85rem; padding:9px 12px;">
             <option value="">Off (Normal Portal View)</option>
@@ -367,6 +377,7 @@
       <button class="btn btn-secondary back-overview-btn" onclick="switchAdminView('overview')">
         <i class="fa-solid fa-arrow-left"></i> Back to Overview
       </button>
+      <span class="view-title-pill">Security</span>
     </div>
 
     <section class="admin-card">
@@ -391,30 +402,24 @@
     </section>
   </div>
 
-  <!-- Always-On Floating AI Copilot (Chat & Image Scan) -->
-  <button class="ai-fab" id="aiCopilotFab" onclick="toggleAiCopilot()" title="AI Copilot & Image Scan">
-    <i class="fa-solid fa-wand-magic-sparkles"></i>
-    <span class="ai-fab-label">AI Scan</span>
-  </button>
-
-  <div class="ai-drawer" id="aiCopilotDrawer" aria-hidden="true">
-    <div class="ai-drawer-header">
-      <div class="card-title" style="font-size:0.95rem;">
-        <i class="fa-solid fa-wand-magic-sparkles"></i> AI Copilot & Auto-Poster
-        <span class="ai-badge"><i class="fa-solid fa-bolt"></i> Vision OCR</span>
-      </div>
-      <div class="ai-drawer-actions">
-        <button class="modal-close" id="aiExpandBtn" onclick="toggleAiCopilotExpand()" title="Fullscreen">
-          <i class="fa-solid fa-expand"></i>
-        </button>
-        <button class="modal-close" onclick="closeAiCopilot()" title="Close">
-          <i class="fa-solid fa-xmark"></i>
-        </button>
-      </div>
+  <!-- VIEW 6 (HIDDEN BY DEFAULT): AI Copilot & Smart Auto-Poster -->
+  <div id="view-ai" class="admin-view admin-view-focused" style="display:none;">
+    <div class="view-topbar">
+      <button class="btn btn-secondary back-overview-btn" onclick="switchAdminView('overview')">
+        <i class="fa-solid fa-arrow-left"></i> Back to Overview
+      </button>
+      <span class="view-title-pill">AI Copilot</span>
     </div>
 
-    <div class="ai-drawer-body">
-      <div class="card-subtitle" style="margin-bottom:12px;">
+    <section class="admin-card">
+      <div class="card-header">
+        <div class="card-title">
+          <i class="fa-solid fa-wand-magic-sparkles"></i> AI Copilot & Auto-Poster
+        </div>
+        <span class="ai-badge"><i class="fa-solid fa-bolt"></i> Vision OCR</span>
+      </div>
+
+      <div class="card-subtitle">
         ক্লাসের নোটিশ, রুটিন বা খাতার হ্যান্ডরিটেন নোটসের ছবি দিন এবং নির্দেশ লিখুন—AI ছবি স্ক্যান করে স্বয়ংক্রিয়ভাবে টেক্সট উদ্ধার করবে এবং পোর্টালে পোস্ট রেডি করে দেবে।
       </div>
 
@@ -499,7 +504,7 @@
           </div>
         </div>
       </div>
-    </div>
+    </section>
   </div>
 
 </div> 
@@ -598,54 +603,6 @@
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
-  function openAiCopilot() {
-    const drawer = document.getElementById('aiCopilotDrawer');
-    const fab = document.getElementById('aiCopilotFab');
-    if (!drawer) return;
-    drawer.classList.add('open');
-    drawer.setAttribute('aria-hidden', 'false');
-    if (fab) fab.classList.add('is-open');
-    setTimeout(() => {
-      const inp = document.getElementById('aiPromptInput');
-      if (inp) inp.focus();
-    }, 80);
-  }
-
-  function closeAiCopilot() {
-    const drawer = document.getElementById('aiCopilotDrawer');
-    const fab = document.getElementById('aiCopilotFab');
-    const expandBtn = document.getElementById('aiExpandBtn');
-    if (!drawer) return;
-    drawer.classList.remove('open', 'expanded');
-    drawer.setAttribute('aria-hidden', 'true');
-    if (fab) fab.classList.remove('is-open');
-    if (expandBtn) {
-      expandBtn.innerHTML = '<i class="fa-solid fa-expand"></i>';
-      expandBtn.title = 'Fullscreen';
-    }
-  }
-
-  function toggleAiCopilot() {
-    const drawer = document.getElementById('aiCopilotDrawer');
-    if (!drawer) return;
-    if (drawer.classList.contains('open')) {
-      closeAiCopilot();
-    } else {
-      openAiCopilot();
-    }
-  }
-
-  function toggleAiCopilotExpand() {
-    const drawer = document.getElementById('aiCopilotDrawer');
-    const expandBtn = document.getElementById('aiExpandBtn');
-    if (!drawer) return;
-    const isExp = drawer.classList.toggle('expanded');
-    if (expandBtn) {
-      expandBtn.innerHTML = isExp ? '<i class="fa-solid fa-compress"></i>' : '<i class="fa-solid fa-expand"></i>';
-      expandBtn.title = isExp ? 'Exit Fullscreen' : 'Fullscreen';
-    }
-  }
-
   document.addEventListener('click', function(e) {
     const wrapper = document.querySelector('.menu-wrapper');
     if (wrapper && !wrapper.contains(e.target)) {
@@ -658,11 +615,6 @@
     const editModal = document.getElementById('editModalOverlay');
     if (editModal && editModal.style.display !== 'none') {
       if (typeof window.closeEditModal === 'function') window.closeEditModal();
-      return;
-    }
-    const drawer = document.getElementById('aiCopilotDrawer');
-    if (drawer && drawer.classList.contains('open')) {
-      closeAiCopilot();
       return;
     }
     closeAdminMenu();

@@ -337,7 +337,7 @@ onAuthStateChanged(auth, (user) => {
         return `
           <div style="display:flex; align-items:center; justify-content:space-between; background:var(--bg-color); border:1px solid var(--border-color); border-radius:8px; padding:8px 12px; font-size:0.85em; gap:8px; flex-wrap:wrap;">
             <div style="display:flex; align-items:center; gap:10px;">
-              <i class="fa-solid ${icon}" style="color:var(--accent-purple); font-size:1.1em; width:16px; text-align:center;"></i>
+              <i class="fa-solid ${icon}" style="color:var(--accent-blue); font-size:1.1em; width:16px; text-align:center;"></i>
               <div>
                 <span style="font-weight:600; color:var(--text-main);">${os} · ${browser}</span>
                 ${screen ? `<span style="color:#8b949e; font-size:0.85em; margin-left:6px;">(${screen})</span>` : ''}
@@ -345,7 +345,7 @@ onAuthStateChanged(auth, (user) => {
               </div>
             </div>
             <div style="display:flex; align-items:center; gap:8px;">
-              <span style="font-size:0.75em; padding:2px 8px; border-radius:12px; background:${isNew ? 'rgba(63,185,80,0.15)' : 'rgba(163,113,247,0.15)'}; color:${isNew ? '#56d364' : '#a371f7'};">
+              <span style="font-size:0.75em; padding:2px 8px; border-radius:12px; background:${isNew ? 'rgba(63,185,80,0.15)' : 'rgba(56,189,248,0.14)'}; color:${isNew ? '#56d364' : '#38bdf8'};">
                 ${isNew ? 'New Visitor' : 'Visit #' + count}
               </span>
               <span style="color:#8b949e; font-size:0.8em;">${timeAgo}</span>
@@ -368,7 +368,6 @@ onAuthStateChanged(auth, (user) => {
       window.renderCardLayout();
     });
   } else {
-    if (typeof window.closeAiCopilot === 'function') window.closeAiCopilot();
     if (typeof window.switchAdminView === 'function') window.switchAdminView('overview');
     document.getElementById('loginScreen').style.display = 'block';
     document.getElementById('adminScreen').style.display = 'none';
