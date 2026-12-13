@@ -45,8 +45,92 @@ const ALL_CARDS = [
   { id: 'BOOKS',      name: 'Books',              icon: 'fa-book',                 cat: 'study' },
   { id: 'LINKS',      name: 'Reference Links',    icon: 'fa-link',                 cat: 'study' },
   { id: 'HACKATHON',  name: 'Upcoming Hackathon', icon: 'fa-laptop-code',          cat: 'competitive' },
-  { id: 'CP',         name: 'Upcoming CP',        icon: 'fa-trophy',               cat: 'competitive' }
+  { id: 'CP',         name: 'Upcoming CP',        icon: 'fa-trophy',               cat: 'competitive' },
+  { id: 'CTF',        name: 'Upcoming CTF',       icon: 'fa-flag',                 cat: 'competitive' }
 ];
+
+function renderEventsSyncMeta(snapshot) {
+  const metaEl = document.getElementById('eventsSyncMeta');
+  if (!metaEl) return;
+  if (!snapshot || !snapshot.syncedAt) {
+    metaEl.textContent = 'Auto-syncs 1x/day from Codeforces, CodeChef, LeetCode, AtCoder, Devpost, Devfolio & CTFtime';
+    return;
+  }
+  const cpCount = Array.isArray(snapshot.CP) ? snapshot.CP.length : 0;
+  const hackCount = Array.isArray(snapshot.HACKATHON) ? snapshot.HACKATHON.length : 0;
+  const ctfCount = Array.isArray(snapshot.CTF) ? snapshot.CTF.length : 0;
+  let timeStr = '';
+  try {
+    timeStr = new Date(Number(snapshot.syncedAt)).toLocaleTimeString('en-US', {
+      timeZone: 'Asia/Dhaka',
+      hour: 'numeric',
+      minute: '2-digit'
+    });
+  } catch (_) {}
+  const datePart = snapshot.syncDate || '';
+  metaEl.textContent = `Last synced ${datePart}${timeStr ? ` (${timeStr} BD)` : ''} • CP: ${cpCount}, Hackathon: ${hackCount}, CTF: ${ctfCount}`;
+}
+
+window.syncCompetitiveEvents = async function () {
+  const btn = document.getElementById('eventsSyncBtn');
+  const resultEl = document.getElementById('eventsSyncResult');
+  const originalHtml = btn ? btn.innerHTML : '';
+
+  if (btn) {
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Syncing...';
+  }
+  if (resultEl) {
+    resultEl.innerHTML = `<div style="font-size:0.8rem;color:var(--text-muted);padding:8px 10px;border-radius:8px;background:rgba(56,189,248,0.08);border:1px solid rgba(56,189,248,0.2);">Fetching live BD-eligible CP, Hackathon &amp; CTF events...</div>`;
+  }
+
+  try {
+    const res = await fetch('/api/events?fresh=1', { cache: 'no-store' });
+    const data = await res.json().catch(() => null);
+    if (!res.ok || !data || !data.success) {
+      throw new Error((data && data.error) || `HTTP ${res.status}`);
+    }
+
+    const payload = {
+      syncDate: String(data.syncDate || new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Dhaka' })),
+      syncedAt: Number(data.syncedAt) || Date.now(),
+      CP: Array.isArray(data.CP) ? data.CP : [],
+      HACKATHON: Array.isArray(data.HACKATHON) ? data.HACKATHON : [],
+      CTF: Array.isArray(data.CTF) ? data.CTF : [],
+      sources: data.sources && typeof data.sources === 'object' ? data.sources : {}
+    };
+
+    await set(ref(db, 'portalConfig/syncedEvents'), payload);
+    renderEventsSyncMeta(payload);
+
+    if (resultEl) {
+      const sourceEntries = Object.entries(payload.sources);
+      const sourceBadges = sourceEntries.map(([name, info]) => {
+        const ok = info && info.ok;
+        const count = info && typeof info.count === 'number' ? info.count : 0;
+        const color = ok ? '#34d399' : '#fbbf24';
+        const border = ok ? 'rgba(16,185,129,0.28)' : 'rgba(251,191,36,0.3)';
+        const bg = ok ? 'rgba(16,185,129,0.09)' : 'rgba(251,191,36,0.09)';
+        return `<span style="display:inline-flex;align-items:center;gap:4px;font-size:0.72rem;padding:2px 8px;border-radius:999px;color:${color};background:${bg};border:1px solid ${border};">${escapeHtml(name)}: ${ok ? count : 'err'}</span>`;
+      }).join(' ');
+
+      resultEl.innerHTML = `
+        <div style="font-size:0.8rem;color:#34d399;padding:10px 12px;border-radius:8px;background:rgba(16,185,129,0.08);border:1px solid rgba(16,185,129,0.25);">
+          <div style="font-weight:600;margin-bottom:6px;"><i class="fa-solid fa-circle-check"></i> Synced ${payload.CP.length + payload.HACKATHON.length + payload.CTF.length} upcoming events (CP: ${payload.CP.length}, Hackathon: ${payload.HACKATHON.length}, CTF: ${payload.CTF.length})</div>
+          <div style="display:flex;flex-wrap:wrap;gap:6px;">${sourceBadges}</div>
+        </div>`;
+    }
+  } catch (err) {
+    if (resultEl) {
+      resultEl.innerHTML = `<div style="font-size:0.8rem;color:#f87171;padding:8px 10px;border-radius:8px;background:rgba(239,68,68,0.08);border:1px solid rgba(239,68,68,0.25);"><i class="fa-solid fa-triangle-exclamation"></i> Event sync failed: ${escapeHtml(err.message || 'Unknown error')}</div>`;
+    }
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = originalHtml || '<i class="fa-solid fa-bolt"></i> Sync Events';
+    }
+  }
+};
 
 const SUBJECT_DEFAULTS = {
   DSA2:  { name: 'DSA 2',              code: 'CSE0613221/222', emoji: '🌳', icon: 'fa-sitemap' },
@@ -526,6 +610,11 @@ onAuthStateChanged(auth, (user) => {
         rootFolderUrl: cfg.rootFolderUrl || ''
       };
       renderDriveConfigUI();
+    });
+
+    // Competitive Events daily sync status (CP / Hackathon / CTF)
+    onValue(ref(db, 'portalConfig/syncedEvents'), (snap) => {
+      renderEventsSyncMeta(snap.val() || null);
     });
   } else {
     if (typeof window.closeBulkClearModal === 'function') window.closeBulkClearModal();

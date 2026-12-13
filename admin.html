@@ -142,7 +142,7 @@
         </div>
         <div class="stat-content">
           <div class="stat-label">Managed Categories</div>
-          <div class="stat-value" id="statCategoryCount">21</div>
+          <div class="stat-value" id="statCategoryCount">22</div>
         </div>
       </div>
     </section>
@@ -179,15 +179,15 @@
         </div>
       </section>
 
-      <!-- Classroom Sync Card -->
+      <!-- Portal Sync Center Card -->
       <section class="admin-card">
         <div class="card-header">
           <div class="card-title">
-            <i class="fa-solid fa-chalkboard" style="color:var(--accent-blue)"></i> Classroom Sync
+            <i class="fa-solid fa-rotate" style="color:var(--accent-blue)"></i> Portal Sync Center
           </div>
           <span class="card-badge">Sync</span>
         </div>
-        <div class="card-subtitle">Pull new assignments & files directly from Google Classroom into the portal.</div>
+        <div class="card-subtitle">Pull Google Classroom files and daily CP, Hackathon &amp; CTF contests (BD-eligible).</div>
 
         <div style="background: rgba(56, 189, 248, 0.05); border: 1px solid rgba(56, 189, 248, 0.2); border-radius: var(--radius-md); padding: 16px;">
           <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px;">
@@ -202,6 +202,21 @@
             </button>
           </div>
           <div id="classroomSyncResult" style="margin-top: 12px;"></div>
+        </div>
+
+        <div style="background: rgba(45, 212, 191, 0.05); border: 1px solid rgba(45, 212, 191, 0.22); border-radius: var(--radius-md); padding: 16px; margin-top: 12px;">
+          <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px;">
+            <div>
+              <div style="font-weight: 600; font-size: 0.92rem; color: var(--text-main); margin-bottom: 4px;">
+                <i class="fa-solid fa-trophy" style="color: var(--accent-teal); margin-right: 6px;"></i>CP, Hackathon &amp; CTF Daily Sync
+              </div>
+              <div id="eventsSyncMeta" style="font-size: 0.78rem; color: var(--text-muted);">Auto-syncs 1x/day from Codeforces, CodeChef, LeetCode, AtCoder, Devpost, Devfolio &amp; CTFtime</div>
+            </div>
+            <button class="btn" id="eventsSyncBtn" onclick="syncCompetitiveEvents()" style="padding: 9px 16px; font-size: 0.84rem;">
+              <i class="fa-solid fa-bolt"></i> Sync Events
+            </button>
+          </div>
+          <div id="eventsSyncResult" style="margin-top: 10px;"></div>
         </div>
 
         <div style="margin-top: 14px; font-size: 0.78rem; color: var(--text-dim); display: flex; align-items: center; gap: 8px;">
@@ -252,6 +267,7 @@
           <option value="CLSROUTINE">📅 Class Routine</option>
           <option value="HACKATHON">🏆 Upcoming Hackathon</option>
           <option value="CP">🎯 Upcoming CP</option>
+          <option value="CTF">🚩 Upcoming CTF</option>
           <option value="PQS">📜 PQ Solutions</option>
           <option value="ROUTINE">🗓️ Exam Routine</option>
           <option value="NOTES">📖 Notes</option>
@@ -690,6 +706,7 @@
         <option value="CLSROUTINE">📅 Class Routine</option>
         <option value="HACKATHON">🏆 Upcoming Hackathon</option>
         <option value="CP">🎯 Upcoming CP</option>
+        <option value="CTF">🚩 Upcoming CTF</option>
         <option value="PQS">📜 PQ Solutions</option>
         <option value="ROUTINE">🗓️ Exam Routine</option>
         <option value="NOTES">📖 Notes</option>

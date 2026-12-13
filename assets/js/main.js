@@ -99,6 +99,7 @@ const CATEGORY_META = {
   CLSROUTINE: { label: 'Class Routine', icon: 'fa-table-list' },
   HACKATHON: { label: 'Upcoming Hackathon', icon: 'fa-laptop-code' },
   CP: { label: 'Upcoming CP', icon: 'fa-trophy' },
+  CTF: { label: 'Upcoming CTF', icon: 'fa-flag' },
   PQS: { label: 'PQ Solutions', icon: 'fa-scroll' },
   ROUTINE: { label: 'Exam Routine', icon: 'fa-calendar-days' },
   NOTES: { label: 'Notes', icon: 'fa-book-open' },
@@ -442,6 +443,111 @@ window.openClassroomHub = function(){
   document.getElementById('overlay').classList.add('on');
   document.body.style.overflow = 'hidden';
 }
+// ===== Daily Auto-Synced Competitive Events (CP / Hackathon / CTF) =====
+const EVENTS_CACHE_KEY = 'cse57_live_events_v1';
+const EVENT_CATEGORIES = new Set(['CP', 'HACKATHON', 'CTF']);
+let liveEventsState = { CP: [], HACKATHON: [], CTF: [], syncDate: '', syncedAt: 0 };
+let firebaseEventsSnapshot = null;
+let eventsFetching = false;
+let activeModalContext = null;
+
+function getTodayDhakaDateKey() {
+  try {
+    return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dhaka' }).format(new Date());
+  } catch (e) {
+    return new Date().toISOString().slice(0, 10);
+  }
+}
+
+try {
+  const cachedEvents = localStorage.getItem(EVENTS_CACHE_KEY);
+  if (cachedEvents) {
+    const parsedEv = JSON.parse(cachedEvents);
+    if (parsedEv && typeof parsedEv === 'object') {
+      liveEventsState = {
+        CP: Array.isArray(parsedEv.CP) ? parsedEv.CP : [],
+        HACKATHON: Array.isArray(parsedEv.HACKATHON) ? parsedEv.HACKATHON : [],
+        CTF: Array.isArray(parsedEv.CTF) ? parsedEv.CTF : [],
+        syncDate: parsedEv.syncDate || '',
+        syncedAt: Number(parsedEv.syncedAt || 0)
+      };
+    }
+  }
+} catch (e) {}
+
+function getSyncedEventsForCategory(key) {
+  const localList = Array.isArray(liveEventsState[key]) ? liveEventsState[key] : [];
+  if (localList.length) return localList;
+  const fbList = firebaseEventsSnapshot && Array.isArray(firebaseEventsSnapshot[key]) ? firebaseEventsSnapshot[key] : [];
+  return fbList;
+}
+
+function getActiveEventsSyncDate() {
+  if (liveEventsState.syncDate) return liveEventsState.syncDate;
+  if (firebaseEventsSnapshot && firebaseEventsSnapshot.syncDate) return firebaseEventsSnapshot.syncDate;
+  return '';
+}
+
+async function ensureDailyEventsSync(force = false) {
+  if (eventsFetching) return;
+  const todayKey = getTodayDhakaDateKey();
+  const hasCachedData = liveEventsState.CP.length || liveEventsState.HACKATHON.length || liveEventsState.CTF.length;
+  const isFreshToday = liveEventsState.syncDate === todayKey && (Date.now() - liveEventsState.syncedAt < 24 * 60 * 60 * 1000);
+  if (!force && hasCachedData && isFreshToday) return;
+  if (!navigator.onLine) return;
+
+  eventsFetching = true;
+  try {
+    const res = await fetch(force ? '/api/events?fresh=1' : '/api/events');
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const data = await res.json();
+    if (data && data.success) {
+      liveEventsState = {
+        CP: Array.isArray(data.CP) ? data.CP : [],
+        HACKATHON: Array.isArray(data.HACKATHON) ? data.HACKATHON : [],
+        CTF: Array.isArray(data.CTF) ? data.CTF : [],
+        syncDate: data.syncDate || todayKey,
+        syncedAt: Number(data.syncedAt || Date.now())
+      };
+      try { localStorage.setItem(EVENTS_CACHE_KEY, JSON.stringify(liveEventsState)); } catch (e) {}
+    }
+  } catch (err) {
+    console.warn('Events daily sync skipped:', err.message);
+  } finally {
+    eventsFetching = false;
+    if (activeModalContext && EVENT_CATEGORIES.has(activeModalContext.key)) {
+      const overlay = document.getElementById('overlay');
+      if (overlay && overlay.classList.contains('on')) {
+        window.open_modal(activeModalContext.name, activeModalContext.code, activeModalContext.key, activeModalContext.icon);
+      }
+    }
+  }
+}
+
+window.refreshLiveEvents = function () {
+  const btn = document.getElementById('eventRefreshBtn');
+  if (btn) {
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Syncing...';
+  }
+  return ensureDailyEventsSync(true);
+};
+
+onValue(ref(db, 'portalConfig/syncedEvents'), (snap) => {
+  const val = snap.val();
+  if (val && typeof val === 'object') {
+    firebaseEventsSnapshot = val;
+    if (activeModalContext && EVENT_CATEGORIES.has(activeModalContext.key)) {
+      const overlay = document.getElementById('overlay');
+      if (overlay && overlay.classList.contains('on')) {
+        window.open_modal(activeModalContext.name, activeModalContext.code, activeModalContext.key, activeModalContext.icon);
+      }
+    }
+  }
+});
+
+ensureDailyEventsSync(false);
+
 window.open_modal = function(name, code, key, icon){
   const subjDef = SUBJECT_DEFAULTS[key];
   const subjCustom = currentSubjectMeta[key];
@@ -450,6 +556,7 @@ window.open_modal = function(name, code, key, icon){
     if (subjCustom.code) code = subjCustom.code;
   }
 
+  activeModalContext = { name, code, key, icon };
   document.getElementById('m-title').textContent = name;
   document.getElementById('m-code').textContent = code;
   document.getElementById('m-icon').className = 'fa-solid ' + (icon || 'fa-file');
@@ -457,12 +564,34 @@ window.open_modal = function(name, code, key, icon){
   const list = document.getElementById('m-pdfs');
   list.innerHTML = '';
   const files = window.data[key] || [];
+  const isEventCategory = EVENT_CATEGORIES.has(key);
+  const syncedEvents = isEventCategory ? getSyncedEventsForCategory(key) : [];
+
+  if (isEventCategory) {
+    ensureDailyEventsSync(false);
+    const syncBar = document.createElement('div');
+    syncBar.className = 'event-sync-bar';
+    const syncDateLabel = getActiveEventsSyncDate();
+    syncBar.innerHTML = `
+      <span><i class="fa-solid fa-bolt"></i> Auto-synced daily (${syncDateLabel ? escapeHtml(syncDateLabel) + ' · ' : ''}BD Time · Online &amp; BD)</span>
+      <button type="button" class="event-sync-refresh" id="eventRefreshBtn" onclick="refreshLiveEvents()">
+        <i class="fa-solid fa-arrows-rotate"></i> Refresh
+      </button>`;
+    list.appendChild(syncBar);
+  }
   
-  if(!files.length){
-    list.innerHTML = '<div class="empty-state"><i class="fa-regular fa-folder-open"></i>Not available yet.</div>';
+  if(!files.length && !syncedEvents.length){
+    const emptyMsg = isEventCategory && eventsFetching
+      ? '<div class="empty-state"><i class="fa-solid fa-spinner fa-spin"></i>Syncing upcoming events...</div>'
+      : `<div class="empty-state"><i class="fa-regular fa-folder-open"></i>${isEventCategory ? 'No upcoming events found right now.' : 'Not available yet.'}</div>`;
+    list.insertAdjacentHTML('beforeend', emptyMsg);
     document.getElementById('overlay').classList.add('on');
     document.body.style.overflow = 'hidden';
     return;
+  }
+
+  if (isEventCategory && files.length && syncedEvents.length) {
+    list.insertAdjacentHTML('beforeend', '<div class="event-section-label">Pinned / Admin Added</div>');
   }
   
   files.forEach((item, i) => {
@@ -532,6 +661,39 @@ window.open_modal = function(name, code, key, icon){
       list.appendChild(a);
     }
   });
+
+  if (isEventCategory && syncedEvents.length) {
+    if (files.length) {
+      list.insertAdjacentHTML('beforeend', '<div class="event-section-label">Upcoming Live Events</div>');
+    }
+    syncedEvents.forEach((ev, idx) => {
+      const safeUrl = /^https?:\/\//i.test(ev.content || '') ? ev.content : '#';
+      const num = idx + 1;
+      const serial = num < 10 ? '0' + num : String(num);
+      const evIcon = key === 'CP' ? 'fa-code' : key === 'CTF' ? 'fa-flag' : 'fa-laptop-code';
+      const metaBits = [
+        `<span class="event-platform-pill">${escapeHtml(ev.platform || 'Event')}</span>`,
+        ev.when ? `<span>${escapeHtml(ev.when)}</span>` : '',
+        ev.duration ? `<span>· ${escapeHtml(ev.duration)}</span>` : '',
+        ev.mode ? `<span class="event-mode-pill">${escapeHtml(ev.mode)}</span>` : ''
+      ].filter(Boolean).join('');
+
+      const a = document.createElement('a');
+      a.href = safeUrl;
+      a.target = '_blank';
+      a.rel = 'noopener noreferrer';
+      a.className = 'pdf-item event-item';
+      a.innerHTML = `
+        <div class="fi"><i class="fa-solid ${evIcon}"></i></div>
+        <div class="pdf-label">
+          <span class="event-title-text">${escapeHtml(ev.title || 'Event')}</span>
+          <div class="event-meta-row">${metaBits}</div>
+        </div>
+        <span class="pdf-num">${serial}</span>
+        <i class="fa-solid fa-arrow-up-right-from-square pdf-arrow"></i>`;
+      list.appendChild(a);
+    });
+  }
   
   document.getElementById('overlay').classList.add('on');
   document.body.style.overflow = 'hidden';
@@ -546,6 +708,7 @@ window.copy_code = function(el, code){
 }
 
 window.close_modal = function(){
+  activeModalContext = null;
   document.getElementById('overlay').classList.remove('on');
   document.body.style.overflow = '';
 }
@@ -622,6 +785,21 @@ function getItemSearchIndex(){
       });
     });
   });
+
+  EVENT_CATEGORIES.forEach(catKey => {
+    const meta = CATEGORY_META[catKey];
+    const events = getSyncedEventsForCategory(catKey);
+    events.forEach(ev => {
+      if (!ev || !ev.title) return;
+      index.push({
+        name: ev.title,
+        code: `${ev.platform || meta.label}${ev.when ? ' · ' + ev.when : ''}`,
+        key: catKey,
+        icon: meta.icon
+      });
+    });
+  });
+
   return index;
 }
 

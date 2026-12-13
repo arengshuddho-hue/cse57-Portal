@@ -1,4 +1,4 @@
-const CACHE_NAME = 'cse57c-portal-v9';
+const CACHE_NAME = 'cse57c-portal-v10';
 
 const PRECACHE_URLS = [
   './',
@@ -32,6 +32,14 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   const req = event.request;
+  if (req.method !== 'GET') return;
+
+  try {
+    const reqUrl = new URL(req.url);
+    if (reqUrl.origin === self.location.origin && reqUrl.pathname.startsWith('/api/')) {
+      return;
+    }
+  } catch (_) {}
 
 
   if (req.mode === 'navigate') {

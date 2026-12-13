@@ -503,11 +503,14 @@ body.light .vault-web-tab.active { background: rgba(9,105,218,0.08); color: #096
     </div>
 
     <!-- ===== COMPETITIVE ===== -->
-    <div class="card hackathon admin-hidden" data-id="HACKATHON" data-cat="competitive" onclick="open_modal('Upcoming Hackathon','Events','HACKATHON','fa-laptop-code')">
+    <div class="card hackathon" data-id="HACKATHON" data-cat="competitive" onclick="open_modal('Upcoming Hackathon','Events','HACKATHON','fa-laptop-code')">
       <div class="ic"><i class="fa-solid fa-laptop-code"></i></div><div class="name">Upcoming Hackathon</div><div class="code">Events</div>
     </div>
-    <div class="card cp admin-hidden" data-id="CP" data-cat="competitive" onclick="open_modal('Upcoming CP','Contests','CP','fa-trophy')">
+    <div class="card cp" data-id="CP" data-cat="competitive" onclick="open_modal('Upcoming CP','Contests','CP','fa-trophy')">
       <div class="ic"><i class="fa-solid fa-trophy"></i></div><div class="name">Upcoming CP</div><div class="code">Contests</div>
+    </div>
+    <div class="card ctf" data-id="CTF" data-cat="competitive" onclick="open_modal('Upcoming CTF','Security Contests','CTF','fa-flag')">
+      <div class="ic"><i class="fa-solid fa-flag"></i></div><div class="name">Upcoming CTF</div><div class="code">Security Contests</div>
     </div>
 
     <!-- ===== SECRET (hidden by default) ===== -->
@@ -800,6 +803,7 @@ body.light .vault-web-tab.active { background: rgba(9,105,218,0.08); color: #096
       <div class="quickbar-section-title">Competitive</div>
       <a href="#" onclick="quickOpen('Upcoming Hackathon','Events','HACKATHON','fa-laptop-code'); return false;"><i class="fa-solid fa-laptop-code"></i> Upcoming Hackathon</a>
       <a href="#" onclick="quickOpen('Upcoming CP','Contests','CP','fa-trophy'); return false;"><i class="fa-solid fa-trophy"></i> Upcoming CP</a>
+      <a href="#" onclick="quickOpen('Upcoming CTF','Security Contests','CTF','fa-flag'); return false;"><i class="fa-solid fa-flag"></i> Upcoming CTF</a>
 
       <div class="quickbar-section-title">Study Material</div>
       <a href="#" onclick="quickOpen('Reference Links','External Resources','LINKS','fa-link'); return false;"><i class="fa-solid fa-link"></i> Reference Links</a>
