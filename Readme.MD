@@ -87,9 +87,10 @@
 ├── index.html                   # Main student portal
 ├── knowledge-base.js            # Portal system knowledge base for AI chatbot
 ├── LICENSE                      # MIT License
-├── manifest.json                # PWA manifest
+├── manifest.json                # PWA manifest (192x192 & 512x512 icons)
 ├── Readme.MD                    # Documentation
-├── service-worker.js            # Network-first code caching + /api/ bypass (cse57c-portal-v10)
+├── robots.txt                   # Search engine crawl rules + sitemap reference
+├── service-worker.js            # Network-first code caching + /api/ bypass (cse57c-portal-v11)
 ├── upload.html                  # Standalone student Cloudinary file submission utility
 └── vercel.json                  # HTTP security headers (nosniff, SAMEORIGIN, HSTS, etc.)
 ```

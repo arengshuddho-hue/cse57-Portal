@@ -3,8 +3,22 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>CSE-57 | Section C</title>
- <link rel="icon" type="image/png" href="assets/images/Favicon.png">
+<title>CSE-57 | Section C Academic Portal</title>
+<meta name="description" content="Official academic resource hub for CSE-57 Section C (UITS): class & exam routines, course notes, PQ solutions, Note Vault, Google Classroom sync, AI assistant, and daily Bangladesh-eligible CP, Hackathon & CTF trackers.">
+<meta name="robots" content="index, follow">
+<link rel="canonical" href="https://cse57c-portal.vercel.app/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="CSE-57 Section C Portal">
+<meta property="og:title" content="CSE-57 Section C — Academic Portal">
+<meta property="og:description" content="Notes, routines, PQ solutions, Google Classroom sync, Note Vault, AI assistant, and daily BD-eligible CP, Hackathon & CTF contests in one searchable portal.">
+<meta property="og:url" content="https://cse57c-portal.vercel.app/">
+<meta property="og:image" content="https://cse57c-portal.vercel.app/assets/images/portal%20s1.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="CSE-57 Section C — Academic Portal">
+<meta name="twitter:description" content="Academic resource hub & daily Bangladesh-eligible CP, Hackathon & CTF tracker for CSE-57 Section C.">
+<meta name="twitter:image" content="https://cse57c-portal.vercel.app/assets/images/portal%20s1.png">
+<link rel="icon" type="image/png" href="assets/images/Favicon.png">
+<link rel="apple-touch-icon" sizes="192x192" href="assets/images/icon-192.png">
 <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/css/style.css">
@@ -359,14 +373,14 @@ body.light .vault-web-tab.active { background: rgba(9,105,218,0.08); color: #096
   </div>
 
   <div class="navbar-right">
-    <button class="search-trigger" onclick="openSearchPalette()">
+    <button class="search-trigger" onclick="openSearchPalette()" aria-label="Open search palette (Ctrl+K)">
       <i class="fa-solid fa-magnifying-glass"></i>
       <span class="search-trigger-text">Search</span>
       <span class="search-kbd">⌘K</span>
     </button>
 
     <div class="notif-wrapper" id="notifWrapper">
-      <button class="nav-btn notif-btn" onclick="toggleNotifDropdown()" title="Notifications">
+      <button class="nav-btn notif-btn" onclick="toggleNotifDropdown()" title="Notifications" aria-label="Notifications">
         <i class="fa-solid fa-bell"></i>
         <span class="notif-badge" id="notifBadge" style="display:none;"></span>
       </button>
@@ -376,11 +390,11 @@ body.light .vault-web-tab.active { background: rgba(9,105,218,0.08); color: #096
       </div>
     </div>
 
-    <button class="nav-btn" onclick="toggleQuickBar()" title="Quick Menu">
+    <button class="nav-btn" onclick="toggleQuickBar()" title="Quick Menu" aria-label="Open Quick Menu">
       <i class="fa-solid fa-bars"></i>
     </button>
     <div class="dropdown">
-      <button class="nav-btn" onclick="toggleMenu()" title="More Options">
+      <button class="nav-btn" onclick="toggleMenu()" title="More Options" aria-label="More Options">
         <i class="fa-solid fa-ellipsis"></i>
       </button>
       <div class="dropdown-menu" id="navDropdown">
@@ -405,7 +419,7 @@ body.light .vault-web-tab.active { background: rgba(9,105,218,0.08); color: #096
 
   <!-- ===================== CATEGORY FILTER TABS ===================== -->
   <div class="category-filter" id="categoryFilter">
-  <button class="category-filter-btn" onclick="toggleCategoryDropdown()" id="categoryFilterBtn">
+  <button class="category-filter-btn" onclick="toggleCategoryDropdown()" id="categoryFilterBtn" aria-label="Filter resources by category">
     <span id="categoryFilterLabel">All Categories</span>
     <i class="fa-solid fa-chevron-down category-caret" id="categoryCaret"></i>
   </button>
@@ -528,7 +542,7 @@ body.light .vault-web-tab.active { background: rgba(9,105,218,0.08); color: #096
         <div class="modal-icon"><i id="m-icon" class="fa-solid fa-file"></i></div>
         <div><h3 id="m-title"></h3><div class="sub" id="m-code"></div></div>
       </div>
-      <button class="modal-close" onclick="close_modal()"><i class="fa-solid fa-xmark"></i></button>
+      <button class="modal-close" onclick="close_modal()" aria-label="Close resource modal"><i class="fa-solid fa-xmark"></i></button>
     </div>
     <div class="modal-body"><div class="pdf-list" id="m-pdfs"></div></div>
   </div>
@@ -542,7 +556,7 @@ body.light .vault-web-tab.active { background: rgba(9,105,218,0.08); color: #096
         <div class="modal-icon"><i class="fa-solid fa-key"></i></div>
         <div><h3>Note Vault</h3><div class="sub">No login — just your code</div></div>
       </div>
-      <button class="modal-close" onclick="closeVaultModal()"><i class="fa-solid fa-xmark"></i></button>
+      <button class="modal-close" onclick="closeVaultModal()" aria-label="Close Note Vault"><i class="fa-solid fa-xmark"></i></button>
     </div>
     <div class="modal-body">
 
@@ -558,7 +572,7 @@ body.light .vault-web-tab.active { background: rgba(9,105,218,0.08); color: #096
       <!-- ACCESS PANE -->
       <div class="vault-pane" id="vaultAccessPane">
         <label class="vault-label">Enter your code</label>
-        <input type="text" id="vaultAccessCode" class="vault-input" placeholder="e.g. RIFAT-42X" autocomplete="off">
+        <input type="text" id="vaultAccessCode" class="vault-input" placeholder="e.g. RIFAT-42X" autocomplete="off" aria-label="Secret note code">
         <button class="vault-btn" onclick="fetchVaultNote()">
           <i class="fa-solid fa-magnifying-glass"></i> Open Note
         </button>
@@ -569,8 +583,8 @@ body.light .vault-web-tab.active { background: rgba(9,105,218,0.08); color: #096
       <div class="vault-pane" id="vaultCreatePane" style="display:none;">
         <label class="vault-label">Set your unique code (remember this!)</label>
         <div class="vault-code-row">
-          <input type="text" id="vaultCreateCode" class="vault-input" placeholder="Choose a code" autocomplete="off">
-          <button class="vault-mini-btn" onclick="generateVaultCode()" title="Generate random code">
+          <input type="text" id="vaultCreateCode" class="vault-input" placeholder="Choose a code" autocomplete="off" aria-label="Choose a unique code">
+          <button class="vault-mini-btn" onclick="generateVaultCode()" title="Generate random code" aria-label="Generate random code">
             <i class="fa-solid fa-dice"></i>
           </button>
         </div>
@@ -585,7 +599,7 @@ body.light .vault-web-tab.active { background: rgba(9,105,218,0.08); color: #096
 
         <div id="vaultLangWrap" style="display:none; margin-bottom:16px;">
           <label class="vault-label">Language</label>
-          <select id="vaultLangSelect" class="vault-input" onchange="onVaultLangChange()">
+          <select id="vaultLangSelect" class="vault-input" onchange="onVaultLangChange()" aria-label="Programming language">
             <option value="web">HTML / CSS / JS (3 Panels)</option>
             <option value="python3">Python</option>
             <option value="cpp">C++</option>
@@ -600,7 +614,7 @@ body.light .vault-web-tab.active { background: rgba(9,105,218,0.08); color: #096
             <button type="button" class="vault-run-btn" id="vaultCreateRunBtn" onclick="runDraftCode()" style="display:none;">
               <i class="fa-solid fa-play"></i> Run
             </button>
-            <button type="button" class="vault-mini-expand-btn" onclick="openVaultEditorFullscreen()">
+            <button type="button" class="vault-mini-expand-btn" onclick="openVaultEditorFullscreen()" aria-label="Open editor in full screen">
               <i class="fa-solid fa-expand"></i> Full Screen
             </button>
           </div>
@@ -647,7 +661,7 @@ body.light .vault-web-tab.active { background: rgba(9,105,218,0.08); color: #096
       <span class="vault-fs-label" id="vaultFullscreenLabel">NOTE</span>
       <div class="vault-fs-actions">
         <button class="vault-copy-btn" id="vaultFullscreenCopyBtn"><i class="fa-solid fa-copy"></i> Copy</button>
-        <button class="modal-close" onclick="closeVaultFullscreen()"><i class="fa-solid fa-xmark"></i></button>
+        <button class="modal-close" onclick="closeVaultFullscreen()" aria-label="Close fullscreen view"><i class="fa-solid fa-xmark"></i></button>
       </div>
     </div>
     <div class="vault-fs-body" id="vaultFullscreenBody"></div>
@@ -661,7 +675,7 @@ body.light .vault-web-tab.active { background: rgba(9,105,218,0.08); color: #096
         <div class="modal-icon"><i class="fa-solid fa-calendar-days"></i></div>
         <div><h3 id="examNoticeTitleView">Exam Routine</h3><div class="sub">Today's Notice</div></div>
       </div>
-      <button class="modal-close" onclick="document.getElementById('examNoticeOverlay').classList.remove('on')"><i class="fa-solid fa-xmark"></i></button>
+      <button class="modal-close" onclick="document.getElementById('examNoticeOverlay').classList.remove('on')" aria-label="Close exam notice"><i class="fa-solid fa-xmark"></i></button>
     </div>
     <div class="modal-body">
       <div id="examRoutineView"></div>
@@ -691,7 +705,7 @@ body.light .vault-web-tab.active { background: rgba(9,105,218,0.08); color: #096
         <button class="nav-btn" style="border: 1px solid #30363d; background: #21262d; color: #c9d1d9; font-size: 0.8em; font-weight: 500;">
           <i class="fa-regular fa-star"></i> Star <span style="background: #30363d; padding: 2px 6px; border-radius: 20px; margin-left: 4px;">57</span>
         </button>
-        <button class="modal-close" style="background: transparent; border: none; font-size: 1.2em; color: var(--text-muted);" onclick="document.getElementById('aboutOverlay').classList.remove('on')"><i class="fa-solid fa-xmark"></i></button>
+        <button class="modal-close" style="background: transparent; border: none; font-size: 1.2em; color: var(--text-muted);" onclick="document.getElementById('aboutOverlay').classList.remove('on')" aria-label="Close About Portal dialog"><i class="fa-solid fa-xmark"></i></button>
       </div>
     </div>
     
@@ -785,7 +799,7 @@ body.light .vault-web-tab.active { background: rgba(9,105,218,0.08); color: #096
   <div class="quickbar-panel" id="quickbarPanel">
     <div class="quickbar-header">
       <h3><i class="fa-solid fa-bars"></i> Quick Menu</h3>
-      <button class="modal-close" onclick="closeQuickBar()"><i class="fa-solid fa-xmark"></i></button>
+      <button class="modal-close" onclick="closeQuickBar()" aria-label="Close Quick Menu"><i class="fa-solid fa-xmark"></i></button>
     </div>
     <div class="quickbar-body">
 
@@ -831,9 +845,10 @@ body.light .vault-web-tab.active { background: rgba(9,105,218,0.08); color: #096
       <i class="fa-solid fa-magnifying-glass search-palette-icon"></i>
       <input type="text" id="paletteInput" class="search-palette-input"
              placeholder="Search the portal…" autocomplete="off"
+             aria-label="Search resources, subjects, and upcoming contests"
              oninput="paletteSearch(this.value)">
       <span class="search-instant-badge"><i class="fa-solid fa-bolt"></i> instant</span>
-      <button class="search-palette-close" onclick="closeSearchPalette()">
+      <button class="search-palette-close" onclick="closeSearchPalette()" aria-label="Close search palette">
         <i class="fa-solid fa-xmark"></i>
       </button>
     </div>

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'cse57c-portal-v10';
+const CACHE_NAME = 'cse57c-portal-v11';
 
 const PRECACHE_URLS = [
   './',
@@ -8,7 +8,8 @@ const PRECACHE_URLS = [
   './assets/css/chatbot.css',
   './assets/js/main.js',
   './assets/js/chatbot.js',
-  './assets/images/Favicon.png'
+  './assets/images/Favicon.png',
+  './assets/images/icon-192.png'
 ];
 
 

@@ -1,6 +1,6 @@
 (function () {
   const fabHtml = `
-    <button class="chatbot-fab" id="chatbotFab" title="Portal Assistant">
+    <button class="chatbot-fab" id="chatbotFab" title="Portal Assistant" aria-label="Open Portal Assistant">
       <i class="fa-solid fa-comment-dots"></i>
     </button>
     <div class="chatbot-window" id="chatbotWindow">
@@ -9,18 +9,18 @@
           <i class="fa-solid fa-robot"></i> Portal Assistant
         </div>
         <div class="chatbot-header-actions">
-          <button class="chatbot-fullscreen" id="chatbotFullscreen" title="Fullscreen">
+          <button class="chatbot-fullscreen" id="chatbotFullscreen" title="Fullscreen" aria-label="Toggle chatbot fullscreen">
             <i class="fa-solid fa-expand"></i>
           </button>
-          <button class="chatbot-close" id="chatbotClose">
+          <button class="chatbot-close" id="chatbotClose" aria-label="Close Portal Assistant">
             <i class="fa-solid fa-xmark"></i>
           </button>
         </div>
       </div>
       <div class="chatbot-messages" id="chatbotMessages"></div>
       <div class="chatbot-input-row">
-        <input type="text" id="chatbotInput" placeholder="Website niye jigges koro..." />
-        <button id="chatbotSend"><i class="fa-solid fa-paper-plane"></i></button>
+        <input type="text" id="chatbotInput" placeholder="Website niye jigges koro..." aria-label="Ask Portal Assistant" />
+        <button id="chatbotSend" aria-label="Send message"><i class="fa-solid fa-paper-plane"></i></button>
       </div>
     </div>
   `;
