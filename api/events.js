@@ -203,6 +203,7 @@ async function fetchDevpost() {
         when: whenParts.join(' · ') || 'Open',
         duration: themes,
         mode,
+        exactStart: false,
         startMs: h.open_state === 'upcoming' ? Date.now() + 86400000 : Date.now()
       });
     }

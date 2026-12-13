@@ -548,6 +548,316 @@ onValue(ref(db, 'portalConfig/syncedEvents'), (snap) => {
 
 ensureDailyEventsSync(false);
 
+// ===== Saved Bookmarks ("Saved for Exam") + Contest Countdown & Google Calendar =====
+const BOOKMARKS_KEY = 'cse57_bookmarks_v1';
+
+function loadBookmarks() {
+  try {
+    const raw = localStorage.getItem(BOOKMARKS_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch (_) {
+    return [];
+  }
+}
+
+function saveBookmarksList(list) {
+  try {
+    localStorage.setItem(BOOKMARKS_KEY, JSON.stringify(list));
+  } catch (_) {}
+  updateBookmarkCountBadges();
+}
+
+function makeBookmarkId(category, type, title, content) {
+  const cleanKey = String(content || title || '').trim();
+  return `${String(category || 'PORTAL')}|${String(type || 'link')}|${cleanKey}`;
+}
+
+function isBookmarked(id) {
+  return loadBookmarks().some(b => b && b.id === id);
+}
+
+function updateBookmarkCountBadges() {
+  const count = loadBookmarks().length;
+  const topBadge = document.getElementById('savedBookmarkCount');
+  const qbBadge = document.getElementById('qbSavedCount');
+  if (topBadge) topBadge.textContent = String(count);
+  if (qbBadge) qbBadge.textContent = String(count);
+}
+
+function toggleBookmarkItem(payload) {
+  if (!payload || !payload.id) return false;
+  const list = loadBookmarks();
+  const idx = list.findIndex(b => b && b.id === payload.id);
+  let savedNow = false;
+  if (idx >= 0) {
+    list.splice(idx, 1);
+    savedNow = false;
+  } else {
+    list.unshift({ ...payload, savedAt: Date.now() });
+    savedNow = true;
+  }
+  saveBookmarksList(list);
+  return savedNow;
+}
+
+function createBookmarkButton(payload, onChanged) {
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  const saved = isBookmarked(payload.id);
+  btn.className = `item-action-btn bookmark-btn${saved ? ' is-saved' : ''}`;
+  btn.title = saved ? 'Remove from Saved for Exam' : 'Save for Exam';
+  btn.setAttribute('aria-label', btn.title);
+  btn.innerHTML = `<i class="${saved ? 'fa-solid' : 'fa-regular'} fa-bookmark"></i>`;
+  btn.addEventListener('click', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const nowSaved = toggleBookmarkItem(payload);
+    btn.classList.toggle('is-saved', nowSaved);
+    btn.title = nowSaved ? 'Remove from Saved for Exam' : 'Save for Exam';
+    btn.setAttribute('aria-label', btn.title);
+    btn.innerHTML = `<i class="${nowSaved ? 'fa-solid' : 'fa-regular'} fa-bookmark"></i>`;
+    if (typeof onChanged === 'function') onChanged(nowSaved);
+  });
+  return btn;
+}
+
+function parseDurationToMs(durStr) {
+  const s = String(durStr || '').trim();
+  if (!s) return 2 * 3600 * 1000;
+  // HH:MM format (e.g., AtCoder "01:40")
+  const colonMatch = s.match(/^(\d+):(\d{2})$/);
+  if (colonMatch) {
+    return (Number(colonMatch[1]) * 60 + Number(colonMatch[2])) * 60 * 1000;
+  }
+  let totalMs = 0;
+  const dMatch = s.match(/(\d+)\s*d/i);
+  const hMatch = s.match(/(\d+)\s*h/i);
+  const mMatch = s.match(/(\d+)\s*m/i);
+  if (dMatch) totalMs += Number(dMatch[1]) * 86400 * 1000;
+  if (hMatch) totalMs += Number(hMatch[1]) * 3600 * 1000;
+  if (mMatch) totalMs += Number(mMatch[1]) * 60 * 1000;
+  return totalMs > 0 ? totalMs : 2 * 3600 * 1000;
+}
+
+function hasRealEventStart(ev) {
+  if (!ev) return false;
+  if (ev.exactStart === false || ev.platform === 'Devpost') return false;
+  return Number(ev.startMs) > 0;
+}
+
+function formatEventCountdown(startMs, durationStr) {
+  const start = Number(startMs);
+  if (!start || !Number.isFinite(start)) return null;
+  const now = Date.now();
+  const durMs = parseDurationToMs(durationStr);
+
+  if (now >= start && now <= start + durMs) {
+    return { label: 'Live Now', cls: 'is-live' };
+  }
+  const diff = start - now;
+  if (diff <= 0) return null;
+
+  const totalMins = Math.max(1, Math.floor(diff / 60000));
+  const days = Math.floor(totalMins / 1440);
+  const hrs = Math.floor((totalMins % 1440) / 60);
+  const mins = totalMins % 60;
+
+  if (days >= 1) {
+    return { label: `Starts in ${days}d${hrs ? ` ${hrs}h` : ''}`, cls: 'is-upcoming' };
+  }
+  if (hrs >= 1) {
+    return { label: `Starts in ${hrs}h ${mins}m`, cls: 'is-soon' };
+  }
+  return { label: `Starts in ${mins}m`, cls: 'is-soon' };
+}
+
+function toGoogleCalendarUtc(ms) {
+  return new Date(ms).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');
+}
+
+function buildGoogleCalendarUrl(ev) {
+  if (!hasRealEventStart(ev)) return '';
+  const start = Number(ev.startMs);
+  const end = start + parseDurationToMs(ev.duration);
+  const safeLink = safeExternalUrl(ev.content);
+  const params = new URLSearchParams({
+    action: 'TEMPLATE',
+    text: `${ev.platform ? `[${ev.platform}] ` : ''}${ev.title || 'Contest'}`,
+    dates: `${toGoogleCalendarUtc(start)}/${toGoogleCalendarUtc(end)}`,
+    details: `Event Link: ${safeLink}\nMode: ${ev.mode || 'Online'}\nSynced from CSE-57 Section C Portal`,
+    location: ev.mode === 'Onsite (BD)' ? 'Bangladesh (Onsite)' : safeLink
+  });
+  return `https://calendar.google.com/calendar/render?${params.toString()}`;
+}
+
+function renderEventRowElement(ev, idx, categoryKey, categoryLabel, allowBookmark = true, onBookmarkChange = null) {
+  const safeUrl = /^https?:\/\//i.test(ev.content || '') ? ev.content : '#';
+  const num = idx + 1;
+  const serial = num < 10 ? '0' + num : String(num);
+  const evIcon = categoryKey === 'CP' ? 'fa-code' : categoryKey === 'CTF' ? 'fa-flag' : 'fa-laptop-code';
+  const countdown = hasRealEventStart(ev) ? formatEventCountdown(ev.startMs, ev.duration) : null;
+  const gcalUrl = buildGoogleCalendarUrl(ev);
+
+  const metaBits = [
+    `<span class="event-platform-pill">${escapeHtml(ev.platform || 'Event')}</span>`,
+    countdown ? `<span class="event-countdown-pill ${countdown.cls}">${escapeHtml(countdown.label)}</span>` : '',
+    ev.when ? `<span>${escapeHtml(ev.when)}</span>` : '',
+    ev.duration ? `<span>· ${escapeHtml(ev.duration)}</span>` : '',
+    ev.mode ? `<span class="event-mode-pill">${escapeHtml(ev.mode)}</span>` : ''
+  ].filter(Boolean).join('');
+
+  const wrap = document.createElement('div');
+  wrap.className = 'resource-row-wrap';
+
+  const a = document.createElement('a');
+  a.href = safeUrl;
+  a.target = '_blank';
+  a.rel = 'noopener noreferrer';
+  a.className = 'pdf-item event-item';
+  a.innerHTML = `
+    <div class="fi"><i class="fa-solid ${evIcon}"></i></div>
+    <div class="pdf-label">
+      <span class="event-title-text">${escapeHtml(ev.title || 'Event')}</span>
+      <div class="event-meta-row">${metaBits}</div>
+    </div>
+    <span class="pdf-num">${serial}</span>
+    <i class="fa-solid fa-arrow-up-right-from-square pdf-arrow"></i>`;
+  wrap.appendChild(a);
+
+  const actionsCol = document.createElement('div');
+  actionsCol.className = 'resource-row-actions';
+  if (gcalUrl) {
+    const cal = document.createElement('a');
+    cal.href = gcalUrl;
+    cal.target = '_blank';
+    cal.rel = 'noopener noreferrer';
+    cal.className = 'item-action-btn event-cal-btn';
+    cal.title = 'Add to Google Calendar';
+    cal.setAttribute('aria-label', 'Add to Google Calendar');
+    cal.innerHTML = '<i class="fa-regular fa-calendar-plus"></i>';
+    actionsCol.appendChild(cal);
+  }
+  if (allowBookmark) {
+    const bmId = makeBookmarkId(categoryKey, 'event', ev.title, safeUrl);
+    actionsCol.appendChild(createBookmarkButton({
+      id: bmId,
+      category: categoryKey,
+      categoryLabel,
+      type: 'event',
+      title: ev.title || 'Event',
+      content: safeUrl,
+      platform: ev.platform || '',
+      when: ev.when || '',
+      duration: ev.duration || '',
+      mode: ev.mode || '',
+      startMs: Number(ev.startMs) || 0,
+      exactStart: ev.exactStart !== false
+    }, onBookmarkChange));
+  }
+  if (actionsCol.children.length) wrap.appendChild(actionsCol);
+  return wrap;
+}
+
+window.clearAllBookmarks = function () {
+  if (!confirm('Remove all Saved for Exam bookmarks from this device?')) return;
+  saveBookmarksList([]);
+  if (activeModalContext && activeModalContext.key === '__BOOKMARKS__') {
+    window.openBookmarksModal();
+  }
+};
+
+window.openBookmarksModal = function () {
+  activeModalContext = {
+    name: 'Saved for Exam',
+    code: 'Personal Bookmarks · Stored on this device',
+    key: '__BOOKMARKS__',
+    icon: 'fa-bookmark'
+  };
+  document.getElementById('m-title').textContent = activeModalContext.name;
+  document.getElementById('m-code').textContent = activeModalContext.code;
+  document.getElementById('m-icon').className = 'fa-solid fa-bookmark';
+
+  const list = document.getElementById('m-pdfs');
+  list.innerHTML = '';
+  const bookmarks = loadBookmarks();
+
+  if (!bookmarks.length) {
+    list.innerHTML = '<div class="empty-state"><i class="fa-regular fa-bookmark"></i>No saved items yet.<br><span style="font-size:0.85em;opacity:0.8;">Open any subject, note, PQ, or contest and tap the bookmark button to save it for exams.</span></div>';
+    document.getElementById('overlay').classList.add('on');
+    document.body.style.overflow = 'hidden';
+    return;
+  }
+
+  const bar = document.createElement('div');
+  bar.className = 'event-sync-bar';
+  bar.innerHTML = `
+    <span><i class="fa-solid fa-bookmark" style="color:#e2b96f;"></i> ${bookmarks.length} saved item${bookmarks.length === 1 ? '' : 's'} on this browser</span>
+    <button type="button" class="event-sync-refresh bookmark-clear-btn" onclick="clearAllBookmarks()">
+      <i class="fa-solid fa-trash-can"></i> Clear All
+    </button>`;
+  list.appendChild(bar);
+
+  const refreshSavedView = () => window.openBookmarksModal();
+
+  bookmarks.forEach((bm, idx) => {
+    if (bm.type === 'event') {
+      list.appendChild(renderEventRowElement(bm, idx, bm.category, bm.categoryLabel || bm.category, true, refreshSavedView));
+      return;
+    }
+
+    const wrap = document.createElement('div');
+    wrap.className = 'resource-row-wrap';
+    const catPill = `<span class="saved-cat-tag">${escapeHtml(bm.categoryLabel || bm.category || 'Portal')}</span>`;
+
+    if (bm.type === 'text') {
+      const div = document.createElement('div');
+      div.className = 'info-box';
+      div.innerHTML = `<i class="fa-solid fa-circle-info"></i> <div>${catPill}<strong>${escapeHtml(bm.title || 'Note')}</strong><br>${escapeHtml(bm.content || '').replace(/\n/g, '<br>')}</div>`;
+      wrap.appendChild(div);
+    } else if (bm.type === 'code') {
+      const div = document.createElement('div');
+      div.className = 'pdf-item code-type';
+      div.innerHTML = `<div class="fi"><i class="fa-solid fa-hashtag"></i></div><span class="pdf-label">${escapeHtml(bm.title || 'Code')}${catPill}</span>`;
+      const chip = document.createElement('span');
+      chip.className = 'code-chip';
+      chip.textContent = bm.content || '';
+      chip.addEventListener('click', () => window.copy_code(chip, bm.content || ''));
+      div.appendChild(chip);
+      wrap.appendChild(div);
+    } else {
+      const safeUrl = safeExternalUrl(bm.content);
+      const isImg = bm.type === 'image';
+      const num = idx + 1;
+      const serial = num < 10 ? '0' + num : String(num);
+      const a = document.createElement('a');
+      a.href = safeUrl;
+      a.target = '_blank';
+      a.rel = 'noopener noreferrer';
+      a.className = `pdf-item ${isImg ? 'img-type' : 'pdf-type'}`;
+      if (!isImg) {
+        a.onclick = (ev) => {
+          if (safeUrl === '#') { ev.preventDefault(); return false; }
+          return openFileOfflineAware(safeUrl, ev);
+        };
+      }
+      a.innerHTML = `<div class="fi"><i class="fa-solid ${isImg ? 'fa-image' : 'fa-file-pdf'}"></i></div><span class="pdf-label">${escapeHtml(bm.title || 'Saved File')}<small>${catPill}</small></span><span class="pdf-num">${serial}</span><i class="fa-solid fa-arrow-right pdf-arrow"></i>`;
+      wrap.appendChild(a);
+    }
+
+    const actions = document.createElement('div');
+    actions.className = 'resource-row-actions';
+    actions.appendChild(createBookmarkButton(bm, refreshSavedView));
+    wrap.appendChild(actions);
+    list.appendChild(wrap);
+  });
+
+  document.getElementById('overlay').classList.add('on');
+  document.body.style.overflow = 'hidden';
+};
+
+updateBookmarkCountBadges();
+
 window.open_modal = function(name, code, key, icon){
   const subjDef = SUBJECT_DEFAULTS[key];
   const subjCustom = currentSubjectMeta[key];
@@ -594,6 +904,8 @@ window.open_modal = function(name, code, key, icon){
     list.insertAdjacentHTML('beforeend', '<div class="event-section-label">Pinned / Admin Added</div>');
   }
   
+  const canBookmarkCategory = key !== 'SECRETC';
+
   files.forEach((item, i) => {
     let type = 'link';
     let title = name + ' File ' + (i+1);
@@ -612,25 +924,54 @@ window.open_modal = function(name, code, key, icon){
       if (key === 'CLASSROOM' && item.code) type = 'code';
     }
 
+    const bmPayload = {
+      id: makeBookmarkId(key, type, title, content),
+      category: key,
+      categoryLabel: name,
+      type,
+      title,
+      content
+    };
+
     if (type === 'image') {
       const safeUrl = safeExternalUrl(content);
-      const wrap = document.createElement('div');
-      wrap.className = 'routine-img-wrap';
-      wrap.innerHTML = `<img src="${escapeHtml(safeUrl)}" alt="${escapeHtml(title)}">`;
-      list.appendChild(wrap);
-      
+      const imgWrap = document.createElement('div');
+      imgWrap.className = 'routine-img-wrap';
+      imgWrap.innerHTML = `<img src="${escapeHtml(safeUrl)}" alt="${escapeHtml(title)}">`;
+      list.appendChild(imgWrap);
+
+      const row = document.createElement('div');
+      row.className = 'resource-row-wrap';
       const a = document.createElement('a');
       a.href = safeUrl; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.className = 'pdf-item img-type';
       a.innerHTML = `<div class="fi"><i class="fa-solid fa-expand"></i></div><span class="pdf-label">${escapeHtml(title)} (Full Screen)</span><span class="pdf-num">0${i+1}</span>`;
-      list.appendChild(a);
+      row.appendChild(a);
+      if (canBookmarkCategory) {
+        const actions = document.createElement('div');
+        actions.className = 'resource-row-actions';
+        actions.appendChild(createBookmarkButton(bmPayload));
+        row.appendChild(actions);
+      }
+      list.appendChild(row);
     } 
     else if (type === 'text') {
+      const row = document.createElement('div');
+      row.className = 'resource-row-wrap';
       const div = document.createElement('div');
       div.className = 'info-box';
       div.innerHTML = `<i class="fa-solid fa-circle-info"></i> <div><strong>${escapeHtml(title)}</strong><br>${escapeHtml(content).replace(/\n/g, '<br>')}</div>`;
-      list.appendChild(div);
+      row.appendChild(div);
+      if (canBookmarkCategory) {
+        const actions = document.createElement('div');
+        actions.className = 'resource-row-actions';
+        actions.appendChild(createBookmarkButton(bmPayload));
+        row.appendChild(actions);
+      }
+      list.appendChild(row);
     }
     else if (type === 'code') {
+      const row = document.createElement('div');
+      row.className = 'resource-row-wrap';
       const div = document.createElement('div');
       div.className = 'pdf-item code-type';
       div.innerHTML = `<div class="fi"><i class="fa-solid fa-hashtag"></i></div><span class="pdf-label">${escapeHtml(title)}</span>`;
@@ -639,11 +980,20 @@ window.open_modal = function(name, code, key, icon){
       chip.textContent = content;
       chip.addEventListener('click', () => window.copy_code(chip, content));
       div.appendChild(chip);
-      list.appendChild(div);
+      row.appendChild(div);
+      if (canBookmarkCategory) {
+        const actions = document.createElement('div');
+        actions.className = 'resource-row-actions';
+        actions.appendChild(createBookmarkButton(bmPayload));
+        row.appendChild(actions);
+      }
+      list.appendChild(row);
     }
     else {
       // Default: Link (PDF, YouTube, etc.)
       const safeUrl = safeExternalUrl(content);
+      const row = document.createElement('div');
+      row.className = 'resource-row-wrap';
       const a = document.createElement('a');
       a.href = safeUrl; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.className = 'pdf-item pdf-type';
       a.onclick = (ev) => {
@@ -668,7 +1018,14 @@ window.open_modal = function(name, code, key, icon){
       }
       
       a.innerHTML = `<div class="fi ${iconColorClass}"><i class="${iconClass.includes('fa-brands') ? '' : 'fa-solid'} ${iconClass}"></i></div><span class="pdf-label">${escapeHtml(title)}</span><span class="pdf-num">0${i+1}</span><i class="fa-solid fa-arrow-right pdf-arrow"></i>`;
-      list.appendChild(a);
+      row.appendChild(a);
+      if (canBookmarkCategory) {
+        const actions = document.createElement('div');
+        actions.className = 'resource-row-actions';
+        actions.appendChild(createBookmarkButton(bmPayload));
+        row.appendChild(actions);
+      }
+      list.appendChild(row);
     }
   });
 
@@ -677,31 +1034,7 @@ window.open_modal = function(name, code, key, icon){
       list.insertAdjacentHTML('beforeend', '<div class="event-section-label">Upcoming Live Events</div>');
     }
     syncedEvents.forEach((ev, idx) => {
-      const safeUrl = /^https?:\/\//i.test(ev.content || '') ? ev.content : '#';
-      const num = idx + 1;
-      const serial = num < 10 ? '0' + num : String(num);
-      const evIcon = key === 'CP' ? 'fa-code' : key === 'CTF' ? 'fa-flag' : 'fa-laptop-code';
-      const metaBits = [
-        `<span class="event-platform-pill">${escapeHtml(ev.platform || 'Event')}</span>`,
-        ev.when ? `<span>${escapeHtml(ev.when)}</span>` : '',
-        ev.duration ? `<span>· ${escapeHtml(ev.duration)}</span>` : '',
-        ev.mode ? `<span class="event-mode-pill">${escapeHtml(ev.mode)}</span>` : ''
-      ].filter(Boolean).join('');
-
-      const a = document.createElement('a');
-      a.href = safeUrl;
-      a.target = '_blank';
-      a.rel = 'noopener noreferrer';
-      a.className = 'pdf-item event-item';
-      a.innerHTML = `
-        <div class="fi"><i class="fa-solid ${evIcon}"></i></div>
-        <div class="pdf-label">
-          <span class="event-title-text">${escapeHtml(ev.title || 'Event')}</span>
-          <div class="event-meta-row">${metaBits}</div>
-        </div>
-        <span class="pdf-num">${serial}</span>
-        <i class="fa-solid fa-arrow-up-right-from-square pdf-arrow"></i>`;
-      list.appendChild(a);
+      list.appendChild(renderEventRowElement(ev, idx, key, name, true, null));
     });
   }
   

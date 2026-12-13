@@ -57,7 +57,43 @@
   .category-filter {
     position: relative;
     display: inline-block;
+  }
+  .filter-controls-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
     margin: 4px 0 28px;
+  }
+  .saved-filter-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 9px 14px;
+    border-radius: 8px;
+    border: 1px solid var(--border-color);
+    background: var(--card-bg);
+    color: var(--text-main);
+    font-family: 'Inter', sans-serif;
+    font-size: 0.85em;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .saved-filter-btn:hover {
+    border-color: rgba(88, 166, 255, 0.45);
+    background: var(--card-hover);
+    color: var(--accent-blue);
+  }
+  .saved-filter-btn i { color: #e2b96f; }
+  .saved-count-badge {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.8em;
+    padding: 1px 7px;
+    border-radius: 20px;
+    background: rgba(88, 166, 255, 0.14);
+    color: var(--accent-blue);
   }
   .category-filter-btn {
     display: flex;
@@ -418,32 +454,40 @@ body.light .vault-web-tab.active { background: rgba(9,105,218,0.08); color: #096
 <div class="body">
 
   <!-- ===================== CATEGORY FILTER TABS ===================== -->
-  <div class="category-filter" id="categoryFilter">
-  <button class="category-filter-btn" onclick="toggleCategoryDropdown()" id="categoryFilterBtn" aria-label="Filter resources by category">
-    <span id="categoryFilterLabel">All Categories</span>
-    <i class="fa-solid fa-chevron-down category-caret" id="categoryCaret"></i>
-  </button>
-  <div class="category-dropdown-menu" id="categoryDropdownMenu">
-    <button class="category-option active" data-filter="all" onclick="setFilter('all')">
-      <span><i class="fa-solid fa-grip"></i> All</span> <span class="filter-count" id="count-all"></span>
-    </button>
-    <button class="category-option" data-filter="personal" onclick="setFilter('personal')">
-      <span><i class="fa-solid fa-user"></i> Personal</span> <span class="filter-count" id="count-personal"></span>
-    </button>
-    <button class="category-option" data-filter="academic" onclick="setFilter('academic')">
-      <span><i class="fa-solid fa-graduation-cap"></i> Academic</span> <span class="filter-count" id="count-academic"></span>
-    </button>
-    <button class="category-option" data-filter="competitive" onclick="setFilter('competitive')">
-      <span><i class="fa-solid fa-trophy"></i> Competitive</span> <span class="filter-count" id="count-competitive"></span>
-    </button>
-    <button class="category-option" data-filter="study" onclick="setFilter('study')">
-      <span><i class="fa-solid fa-book-open"></i> Study Material</span> <span class="filter-count" id="count-study"></span>
-    </button>
-    <button class="category-option" data-filter="subjects" onclick="setFilter('subjects')">
-      <span><i class="fa-solid fa-book"></i> Subjects</span> <span class="filter-count" id="count-subjects"></span>
+  <div class="filter-controls-row">
+    <div class="category-filter" id="categoryFilter">
+      <button class="category-filter-btn" onclick="toggleCategoryDropdown()" id="categoryFilterBtn" aria-label="Filter resources by category">
+        <span id="categoryFilterLabel">All Categories</span>
+        <i class="fa-solid fa-chevron-down category-caret" id="categoryCaret"></i>
+      </button>
+      <div class="category-dropdown-menu" id="categoryDropdownMenu">
+        <button class="category-option active" data-filter="all" onclick="setFilter('all')">
+          <span><i class="fa-solid fa-grip"></i> All</span> <span class="filter-count" id="count-all"></span>
+        </button>
+        <button class="category-option" data-filter="personal" onclick="setFilter('personal')">
+          <span><i class="fa-solid fa-user"></i> Personal</span> <span class="filter-count" id="count-personal"></span>
+        </button>
+        <button class="category-option" data-filter="academic" onclick="setFilter('academic')">
+          <span><i class="fa-solid fa-graduation-cap"></i> Academic</span> <span class="filter-count" id="count-academic"></span>
+        </button>
+        <button class="category-option" data-filter="competitive" onclick="setFilter('competitive')">
+          <span><i class="fa-solid fa-trophy"></i> Competitive</span> <span class="filter-count" id="count-competitive"></span>
+        </button>
+        <button class="category-option" data-filter="study" onclick="setFilter('study')">
+          <span><i class="fa-solid fa-book-open"></i> Study Material</span> <span class="filter-count" id="count-study"></span>
+        </button>
+        <button class="category-option" data-filter="subjects" onclick="setFilter('subjects')">
+          <span><i class="fa-solid fa-book"></i> Subjects</span> <span class="filter-count" id="count-subjects"></span>
+        </button>
+      </div>
+    </div>
+
+    <button type="button" class="saved-filter-btn" id="savedOpenBtn" onclick="openBookmarksModal()" aria-label="Open saved bookmarks for exam">
+      <i class="fa-solid fa-bookmark"></i>
+      <span>Saved for Exam</span>
+      <span class="saved-count-badge" id="savedBookmarkCount">0</span>
     </button>
   </div>
-</div>
 
   <!-- ===================== ONE UNIFIED GRID ===================== -->
 
@@ -804,6 +848,7 @@ body.light .vault-web-tab.active { background: rgba(9,105,218,0.08); color: #096
     <div class="quickbar-body">
 
       <div class="quickbar-section-title">Personal</div>
+      <a href="#" onclick="closeQuickBar(); openBookmarksModal(); return false;"><i class="fa-solid fa-bookmark"></i> Saved for Exam <span class="qb-saved-count" id="qbSavedCount">0</span></a>
       <a href="#" onclick="closeQuickBar(); openVaultModal(); return false;"><i class="fa-solid fa-key"></i> Note Vault</a>
 
       <div class="quickbar-section-title">Academic</div>

@@ -38,7 +38,8 @@
 
 ### Student Portal ([index.html](index.html))
 - **22 Categorized Cards**: Organized across *Personal*, *Academic*, *Competitive*, *Study Material*, and *Subjects* (`DSA 2`, `SE`, `MATH`, `NUM`, `DCOM`, `IPLAB`).
-- **Daily Auto-Synced Contests (BD-Eligible)**: Live aggregator for **Upcoming CP** (Codeforces, CodeChef, LeetCode, AtCoder), **Upcoming Hackathon** (Devpost, Devfolio), and **Upcoming CTF** (CTFtime) — filtered to **Online/Global** plus **Bangladesh Onsite** events, formatted in `Asia/Dhaka` (`BD`) time with manual **Sync Now** refresh and Admin-pinned overrides.
+- **Daily Auto-Synced Contests (BD-Eligible)**: Live aggregator for **Upcoming CP** (Codeforces, CodeChef, LeetCode, AtCoder), **Upcoming Hackathon** (Devpost, Devfolio), and **Upcoming CTF** (CTFtime) — filtered to **Online/Global** plus **Bangladesh Onsite** events, formatted in `Asia/Dhaka` (`BD`) time with live countdown badges, one-click **Add to Google Calendar**, manual **Sync Now** refresh, and Admin-pinned overrides.
+- **Saved for Exam (Bookmarks)**: Bookmark any note, PDF, PQ, link, or contest right into device `localStorage` for instant exam-night revision from the top bar or Quick Menu.
 - **Command Search (`Ctrl/⌘ + K`) & Quick Menu**: Instant client-side search across cards, subjects, files, and synced contest titles.
 - **Note Vault**: Code-keyed personal storage (text, syntax-highlighted code with sandboxed HTML/CSS/JS live preview & Paiza runner, images, PDFs) with 30-day expiry.
 - **Built-In Study Tools & UX**: Exam countdown + Pomodoro timer, scrolling notice ticker, bell notification center, startup auto-open card modal, dark/light theme switch, and PWA offline support.

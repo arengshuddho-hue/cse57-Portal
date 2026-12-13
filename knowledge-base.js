@@ -21,6 +21,7 @@ Homepage er main grid e dropdown filter button ache ("All Categories"), jeta diy
 
 === Resource Cards (Main Grid) ===
 - Note Vault: unique code diye personal text/code/image/PDF save o access (login charai, 30 din por auto-expire)
+- Saved for Exam (Bookmarks): jekono note, PDF, routine, ba contest er pashe bookmark icon e click kore nijer browser e save kore rakha jay ("Saved for Exam" button diye 1 click e sob pawa jay)
 - Update Files: Google Form link, jekhane students note/material submit korte pare
 - Upcoming Courses
 - Faculty List: teacher der details
@@ -40,7 +41,7 @@ Homepage er main grid e dropdown filter button ache ("All Categories"), jeta diy
   DSA 2, Software Engg, Complex Variables, Numerical Methods, Data Communication, Internet Prog. Lab
 
 === Competitive Events (CP, Hackathon, CTF Auto-Sync) ===
-- Upcoming CP, Upcoming Hackathon, ebong Upcoming CTF card open korle Bangladesh theke participate kora jay emon Online + BD Onsite events er live list o direct link dekha jay.
+- Upcoming CP, Upcoming Hackathon, ebong Upcoming CTF card open korle Bangladesh theke participate kora jay emon Online + BD Onsite events er live list, countdown ("Starts in ..."), "Add to Google Calendar" button o direct link dekha jay.
 - Din e ekbar auto-sync hoy, ebong modal er upore "Sync Now" button diye instant refresh kora jay.
 - Admin jodi kono event manually pin/add kore, shetao list er upore alada kore dekhay.
 
