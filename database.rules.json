@@ -1,0 +1,62 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "portalData": {
+      ".read": true,
+      ".write": "auth != null"
+    },
+    "notifications": {
+      ".read": true,
+      ".write": "auth != null"
+    },
+    "portalConfig": {
+      ".read": false,
+      ".write": "auth != null",
+      "cards": {
+        ".read": true
+      },
+      "subjectMeta": {
+        ".read": true
+      },
+      "autoOpenCard": {
+        ".read": true
+      },
+      "secretHash": {
+        ".read": true
+      },
+      "syncedEvents": {
+        ".read": true
+      },
+      "driveBackup": {
+        ".read": "auth != null"
+      }
+    },
+    "portalPrivate": {
+      ".read": "auth != null",
+      ".write": "auth != null"
+    },
+    "presence": {
+      ".read": "auth != null",
+      ".write": "auth != null",
+      "active": {
+        "$sessionId": {
+          ".write": "!data.exists() || !newData.exists() || newData.hasChildren(['device', 'timestamp'])",
+          ".validate": "!newData.exists() || (newData.hasChildren(['device']) && newData.child('device').isString() && newData.child('device').val().length <= 40)"
+        }
+      },
+      "history": {
+        "$logId": {
+          ".write": "!data.exists() && newData.hasChildren(['timestamp'])",
+          ".validate": "newData.child('timestamp').isNumber()"
+        }
+      }
+    },
+    "stats": {
+      ".read": true,
+      "totalVisits": {
+        ".write": "newData.isNumber() && (!data.exists() || newData.val() === data.val() + 1 || auth != null)"
+      }
+    }
+  }
+}

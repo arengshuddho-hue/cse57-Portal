@@ -17,6 +17,29 @@ const MANIFEST_FILE_NAME = '_sync_manifest.json';
 const INDEX_FILE_NAME = '00_Subject_Notes_Index.txt';
 const FULL_BACKUP_FILE_NAME = 'portal_full_backup.json';
 
+// Optional shared secret: set this OR Script Properties -> SYNC_SECRET in Apps Script.
+// When set, every POST request must pass matching body.secret from Admin -> Backup & Drive Archive.
+const SYNC_SECRET = '';
+
+function getExpectedSecret() {
+  try {
+    var propSecret = PropertiesService.getScriptProperties().getProperty('SYNC_SECRET');
+    if (propSecret) return String(propSecret).trim();
+  } catch (e) {}
+  return String(SYNC_SECRET || '').trim();
+}
+
+function constantTimeEquals(a, b) {
+  var sa = String(a || '');
+  var sb = String(b || '');
+  if (sa.length !== sb.length) return false;
+  var diff = 0;
+  for (var i = 0; i < sa.length; i++) {
+    diff |= sa.charCodeAt(i) ^ sb.charCodeAt(i);
+  }
+  return diff === 0;
+}
+
 function jsonResponse(obj) {
   return ContentService
     .createTextOutput(JSON.stringify(obj))
@@ -206,6 +229,7 @@ function doGet(e) {
       account: activeEmail || 'Authorized Google Account',
       expectedAccount: EXPECTED_ACCOUNT,
       matchesExpected: !activeEmail || activeEmail.toLowerCase() === EXPECTED_ACCOUNT.toLowerCase(),
+      secretProtected: Boolean(getExpectedSecret()),
       rootFolder: rootFolder.getName(),
       rootFolderUrl: rootFolder.getUrl()
     });
@@ -218,6 +242,10 @@ function doPost(e) {
   try {
     var rawBody = (e && e.postData && e.postData.contents) ? e.postData.contents : '{}';
     var body = JSON.parse(rawBody);
+    var expectedSecret = getExpectedSecret();
+    if (expectedSecret && !constantTimeEquals(body.secret, expectedSecret)) {
+      return jsonResponse({ success: false, error: 'Unauthorized: invalid or missing Drive sync secret' });
+    }
     var action = body.action || 'syncCategory';
     var rootFolder = getOrCreateRootFolder();
 

@@ -1,4 +1,5 @@
 // Vercel Serverless Function: Daily Auto-Synced Upcoming CP, Hackathon & CTF Events (Bangladesh-Accessible)
+const { getClientIp, checkRateLimit } = require('../lib/security.js');
 
 const BD_LOCATION_RE = /(bangladesh|dhaka|chittagong|chattogram|sylhet|rajshahi|khulna|barishal|barisal|rangpur|mymensingh|comilla|cumilla|gazipur|savar|narayanganj|buet|kuet|ruet|cuet|duet|sust|nsu|brac|aiub|uits|diu|ewu|iut|aust)/i;
 const ONLINE_LOCATION_RE = /^(online|global|worldwide|remote|anywhere|virtual|everywhere)$/i;
@@ -298,6 +299,11 @@ module.exports = async function handler(req, res) {
 
   const isFresh = req.query && (req.query.fresh === '1' || req.query.fresh === 'true');
   if (isFresh) {
+    const rate = checkRateLimit('events-fresh', getClientIp(req), 6, 60_000);
+    if (!rate.allowed) {
+      res.setHeader?.('Retry-After', String(rate.retryAfterSec));
+      return res.status(429).json({ error: `Fresh sync rate-limited. Retry in ${rate.retryAfterSec}s.` });
+    }
     res.setHeader('Cache-Control', 'no-store');
   } else {
     // Cache at Vercel Edge CDN for 12h + stale-while-revalidate 12h (auto-syncs daily)

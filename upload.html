@@ -387,71 +387,9 @@ select option{background:#1a1a2e;}
       <i class="fa-solid fa-paper-plane"></i> Submit File
     </button>
  
-    <div class="nav-link">Admin? <a href="#admin" onclick="show_admin()">Admin Panel →</a></div>
+    <div class="nav-link">Admin? <a href="admin.html">Open Firebase Admin Panel →</a></div>
   </div>
- 
-  <!-- ══ ADMIN SECTION ══ -->
-  <div id="admin-section">
- 
-    <!-- Login -->
-    <div id="admin-login">
-      <div class="top" style="margin-bottom:24px">
-        <div class="badge"><i class="fa-solid fa-shield-halved"></i> Admin Only</div>
-        <h1>Admin <span>Panel</span></h1>
-      </div>
-      <div class="card">
-        <div class="admin-login">
-          <div class="lock-ic"><i class="fa-solid fa-lock"></i></div>
-          <h2>Restricted Access</h2>
-          <p>Access is restricted to administrators only.</p>
-        </div>
-        <div class="field">
-          <label><i class="fa-solid fa-key"></i>Password</label>
-          <input type="password" id="pw-input" placeholder="Admin password" onkeydown="if(event.key==='Enter')do_login()">
-        </div>
-        <button class="btn btn-purple" onclick="do_login()">
-          <i class="fa-solid fa-arrow-right-to-bracket"></i> Login
-        </button>
-      </div>
-      <div class="nav-link"><a href="#" onclick="show_upload()">← Back to the File Submission Page</a></div>
-    </div>
- 
-    <!-- Panel content -->
-    <div id="admin-content">
-      <div class="admin-header">
-        <div>
-          <h2>Submitted Files</h2>
-          <div style="margin-top:4px"><span class="tag">ADMIN</span></div>
-        </div>
-        <div style="display:flex;gap:8px;align-items:center">
-          <button class="logout-btn" onclick="do_logout()"><i class="fa-solid fa-arrow-right-from-bracket"></i> Logout</button>
-        </div>
-      </div>
- 
-      <!-- Stats -->
-      <div class="stats">
-        <div class="stat"><div class="stat-num" id="stat-total">0</div><div class="stat-lbl">Total</div></div>
-        <div class="stat"><div class="stat-num" id="stat-pdf">0</div><div class="stat-lbl">PDFs</div></div>
-        <div class="stat"><div class="stat-num" id="stat-img">0</div><div class="stat-lbl">Images</div></div>
-      </div>
- 
-      <!-- Filter -->
-      <div class="filter-bar" id="filter-bar">
-        <button class="filter-btn active" onclick="filter_subs('ALL',this)">All</button>
-        <button class="filter-btn" onclick="filter_subs('DSA',this)">DSA</button>
-        <button class="filter-btn" onclick="filter_subs('DLD',this)">DLD</button>
-        <button class="filter-btn" onclick="filter_subs('DBMS',this)">DBMS</button>
-        <button class="filter-btn" onclick="filter_subs('CGLAMATH',this)">CGLAVA</button>
-        <button class="filter-btn" onclick="filter_subs('EDC',this)">Electronics</button>
-        <button class="filter-btn" onclick="filter_subs('OTHER',this)">Other</button>
-      </div>
- 
-      <div id="sub-list"></div>
- 
-      <div class="nav-link" style="margin-top:24px"><a href="#" onclick="show_upload()">← Student upload page</a></div>
-    </div>
-  </div>
- 
+
 </div>
  
 <!-- Toast -->
@@ -465,13 +403,13 @@ select option{background:#1a1a2e;}
 */
 const CLOUDINARY_CLOUD_NAME    = 'dwvomd7wd';
 const CLOUDINARY_UPLOAD_PRESET = 'CSE57C';
-const ADMIN_PASSWORD           = 'cse57admin';                // Admin password — change kore dao
+const ALLOWED_MIME_TYPES       = new Set(['application/pdf', 'image/jpeg', 'image/png', 'image/webp']);
+const ALLOWED_EXT_RE           = /\.(pdf|jpe?g|png|webp)$/i;
 /*
   ════════════════════════════════════════════════
 */
  
 let selected_file = null;
-let current_filter = 'ALL';
  
 /* ── FILE SELECTION ── */
 const file_input = document.getElementById('file-input');
@@ -489,6 +427,10 @@ drop_zone.addEventListener('drop', e => {
  
 function handle_file(f) {
   if (!f) return;
+  if (!ALLOWED_MIME_TYPES.has(f.type) && !ALLOWED_EXT_RE.test(f.name || '')) {
+    show_toast('Shudhu PDF, JPG, PNG ba WEBP file allow kora hoy!', 'error');
+    return;
+  }
   if (f.size > 10 * 1024 * 1024) { show_toast('File 10MB er beshi!', 'error'); return; }
   selected_file = f;
   const prev = document.getElementById('file-preview');
@@ -590,103 +532,15 @@ async function submit_file() {
   }
 }
  
-/* ── ADMIN ── */
-function show_admin() {
-  document.getElementById('upload-section').style.display = 'none';
-  document.getElementById('admin-section').classList.add('show');
-}
-function show_upload() {
-  document.getElementById('upload-section').style.display = 'block';
-  document.getElementById('admin-section').classList.remove('show');
-  document.getElementById('admin-content').classList.remove('show');
-  document.getElementById('admin-login').style.display = 'block';
-}
- 
-function do_login() {
-  const pw = document.getElementById('pw-input').value;
-  if (pw === ADMIN_PASSWORD) {
-    document.getElementById('admin-login').style.display = 'none';
-    document.getElementById('admin-content').classList.add('show');
-    render_submissions('ALL');
-  } else {
-    show_toast('Wrong password!', 'error');
-    document.getElementById('pw-input').value = '';
-  }
-}
-function do_logout() {
-  document.getElementById('admin-content').classList.remove('show');
-  document.getElementById('admin-login').style.display = 'block';
-  document.getElementById('pw-input').value = '';
-}
- 
-/* ── SUBMISSIONS ── */
-function get_submissions() {
-  try { return JSON.parse(localStorage.getItem('cse57_submissions') || '[]'); }
-  catch { return []; }
-}
- 
-function filter_subs(key, el) {
-  current_filter = key;
-  document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
-  el.classList.add('active');
-  render_submissions(key);
-}
- 
-function render_submissions(filter) {
-  const all  = get_submissions();
-  const list = filter === 'ALL' ? all : all.filter(s => s.subject === filter);
-  const el   = document.getElementById('sub-list');
- 
-  /* stats */
-  document.getElementById('stat-total').textContent = all.length;
-  document.getElementById('stat-pdf').textContent   = all.filter(s => s.file_type?.includes('pdf')).length;
-  document.getElementById('stat-img').textContent   = all.filter(s => s.file_type?.includes('image')).length;
- 
-  if (!list.length) {
-    el.innerHTML = `<div class="empty"><i class="fa-regular fa-folder-open"></i>Kono submission nai ekhono.</div>`;
-    return;
-  }
- 
-  el.innerHTML = list.map(s => {
-    const is_pdf = s.file_type?.includes('pdf');
-    const is_img = s.file_type?.includes('image');
-    const ic_cls = is_pdf ? 'pdf' : is_img ? 'img' : 'other';
-    const ic     = is_pdf ? 'fa-file-pdf' : is_img ? 'fa-image' : 'fa-file';
-    const time   = new Date(s.uploaded_at).toLocaleDateString('en-GB',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'});
-    const subj_labels = {DSA:'DSA 1',DLD:'DLD',DBMS:'DBMS',CGLAMATH:'CGLAVA',EDC:'Electronics',NOTES:'Notes',ROUTINE:'Routine',OTHER:'Other'};
-    return `
-    <div class="sub-item" id="item-${s.id}">
-      <div class="sic ${ic_cls}"><i class="fa-solid ${ic}"></i></div>
-      <div class="sub-info">
-        <div class="sub-name">${s.desc}</div>
-        <div class="sub-meta">
-          <span class="meta-tag meta-sub">${subj_labels[s.subject]||s.subject}</span>
-          <span class="meta-tag meta-time">${time}</span>
-        </div>
-      </div>
-      <div class="sub-actions">
-        <a class="act-btn" href="${s.file_url}" target="_blank" title="Open file"><i class="fa-solid fa-arrow-up-right-from-square"></i></a>
-        <a class="act-btn" href="${s.file_url}" download="${s.file_name}" title="Download"><i class="fa-solid fa-download"></i></a>
-        <button class="act-btn del" onclick="delete_sub(${s.id})" title="Delete"><i class="fa-solid fa-trash"></i></button>
-      </div>
-    </div>`;
-  }).join('');
-}
- 
-function delete_sub(id) {
-  let subs = get_submissions().filter(s => s.id !== id);
-  localStorage.setItem('cse57_submissions', JSON.stringify(subs));
-  render_submissions(current_filter);
-}
- 
-/* ── URL hash check ── */
-if (window.location.hash === '#admin') show_admin();
- 
 /* ── TOAST ── */
 function show_toast(msg, type='success') {
   const t = document.getElementById('toast');
   t.className = `toast ${type}`;
-  t.innerHTML = `<i class="fa-solid ${type==='success'?'fa-circle-check':'fa-circle-xmark'}"></i> ${msg}`;
+  t.innerHTML = '';
+  const icon = document.createElement('i');
+  icon.className = `fa-solid ${type === 'success' ? 'fa-circle-check' : 'fa-circle-xmark'}`;
+  t.appendChild(icon);
+  t.appendChild(document.createTextNode(' ' + String(msg || '')));
   t.classList.add('show');
   setTimeout(() => t.classList.remove('show'), 3200);
 }

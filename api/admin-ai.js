@@ -1,10 +1,13 @@
 // Vercel Serverless Function: Admin AI Copilot (Vision + Text OCR + Post Preparer)
-const RTDB_URL = 'https://cse-57-portal-default-rtdb.firebaseio.com/portalData.json';
+const { getClientIp, checkRateLimit, fetchWithTimeout, verifyFirebaseIdToken } = require('../lib/security.js');
+
+const MAX_PROMPT_CHARS = 8000;
+const MAX_IMAGE_CHARS = 6 * 1024 * 1024; // ~4.5 MB decoded
 
 const VALID_CATEGORIES = [
   'TICKER', 'DSA2', 'SE', 'MATH', 'NUM', 'DCOM', 'IPLAB', 'LINKS',
   'COURSES', 'FACULTY', 'CLASSROOM', 'GCLASSROOM', 'CLSROUTINE',
-  'HACKATHON', 'CP', 'PQS', 'ROUTINE', 'NOTES', 'SUG', 'BOOKS', 'SECRETC'
+  'HACKATHON', 'CP', 'CTF', 'PQS', 'ROUTINE', 'NOTES', 'SUG', 'BOOKS', 'SECRETC'
 ];
 
 module.exports = async function handler(req, res) {
@@ -12,10 +15,39 @@ module.exports = async function handler(req, res) {
     return res.status(405).json({ error: 'Method not allowed' });
   }
 
-  const { prompt, image, makePdf } = req.body || {};
+  // Require a verified Firebase Admin ID token
+  const authResult = await verifyFirebaseIdToken(req.headers?.authorization);
+  if (!authResult.ok) {
+    return res.status(authResult.status).json({ error: authResult.error });
+  }
+
+  const clientKey = `${authResult.uid}:${getClientIp(req)}`;
+  const rate = checkRateLimit('admin-ai', clientKey, 15, 60_000);
+  if (!rate.allowed) {
+    res.setHeader?.('Retry-After', String(rate.retryAfterSec));
+    return res.status(429).json({ error: `Rate limit exceeded. Try again in ${rate.retryAfterSec}s.` });
+  }
+
+  const body = req.body && typeof req.body === 'object' ? req.body : {};
+  const prompt = typeof body.prompt === 'string' ? body.prompt.trim() : '';
+  const image = typeof body.image === 'string' ? body.image.trim() : '';
+  const makePdf = Boolean(body.makePdf);
 
   if (!prompt && !image) {
     return res.status(400).json({ error: 'Either prompt or image is required' });
+  }
+  if (prompt.length > MAX_PROMPT_CHARS) {
+    return res.status(400).json({ error: `Prompt too long (max ${MAX_PROMPT_CHARS} characters)` });
+  }
+  if (image) {
+    if (image.length > MAX_IMAGE_CHARS) {
+      return res.status(413).json({ error: 'Image payload too large (max ~4.5 MB)' });
+    }
+    const isValidDataImage = /^data:image\/(jpeg|jpg|png|webp|gif);base64,[A-Za-z0-9+/=\r\n]+$/i.test(image);
+    const isValidRawBase64 = /^[A-Za-z0-9+/=\r\n]+$/.test(image);
+    if (!isValidDataImage && !isValidRawBase64) {
+      return res.status(400).json({ error: 'Invalid image format' });
+    }
   }
 
   const apiKey = process.env.GROQ_API_KEY;
@@ -42,6 +74,7 @@ Allowed Category Keys:
 - CLSROUTINE (Class Routine)
 - HACKATHON (Upcoming Hackathons)
 - CP (Competitive Programming)
+- CTF (Upcoming CTF Security Contests)
 - PQS (Previous Question Solutions)
 - ROUTINE (Exam Routine)
 - NOTES (General Notes)
@@ -85,7 +118,7 @@ Remember to respond with PURE JSON matching the requested schema.`
 Remember to respond with PURE JSON matching the requested schema.`;
     }
 
-    const groqResponse = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+    const groqResponse = await fetchWithTimeout('https://api.groq.com/openai/v1/chat/completions', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -101,12 +134,12 @@ Remember to respond with PURE JSON matching the requested schema.`;
         max_tokens: 1200,
         response_format: { type: 'json_object' }
       })
-    });
+    }, 20000);
 
     if (!groqResponse.ok) {
       const errText = await groqResponse.text();
-      console.error('Groq API Error:', errText);
-      return res.status(500).json({ error: 'AI processing failed: ' + errText });
+      console.error('Groq API Error:', groqResponse.status, errText);
+      return res.status(502).json({ error: 'AI processing failed upstream. Please try again.' });
     }
 
     const groqData = await groqResponse.json();
@@ -137,7 +170,7 @@ Remember to respond with PURE JSON matching the requested schema.`;
 
   } catch (err) {
     console.error('Admin AI Handler Error:', err);
-    return res.status(500).json({ error: err.message || 'Internal server error' });
+    return res.status(500).json({ error: 'Internal AI processing error' });
   }
 };
 

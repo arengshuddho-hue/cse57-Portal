@@ -1,24 +1,18 @@
 const PORTAL_INFO = `
 Website naam: CSE-57 Section C Academic Portal
-Repo style header e dekhায়: CSE-57 / Section-C
+Header style: CSE-57 / Section-C
 
 === Navbar (upore) ===
-- Search button (Cmd+K / Ctrl+K diye o open kora jay) - pura site e instant search
-- Notification bell - notun kono update asle red badge dekhay, click korle
-  dropdown e shob recent notification dekha jay
-- Quick Menu (hamburger icon) - ekta sidebar khole jekhane shob resource er
-  shortcut link thake, category wise sajano (Personal, Academic, Competitive,
-  Study Material, Subjects)
-- "..." (More Options) menu - "About Portal" (README style info) ebong
-  "Toggle Theme" (dark/light mode switch) ekhane pawa jay
+- Search button (Cmd+K / Ctrl+K diye o open kora jay) - pura site ebong resource items instant search
+- Notification bell - notun kono resource add hole red badge dekhay, click korle dropdown theke direct oi card open kora jay
+- Quick Menu (hamburger icon) - category wise sajano shortcut sidebar (Personal, Academic, Competitive, Study Material, Subjects)
+- "..." (More Options) menu - "About Portal" ebong "Toggle Theme" (dark/light mode switch) ekhane pawa jay
 
 === Scrolling Ticker ===
-Navbar er nichey ekta scrolling notice bar thake ("INFO" label soho),
-jekhane important announcement dekhano hoy.
+Navbar er niche ekta live scrolling announcement bar thake ("INFO" label soho).
 
 === Category Filter ===
-Homepage er main grid e ekta dropdown filter button ache ("All Categories"),
-jeta diye card gulo category onujayi filter kora jay:
+Homepage er main grid e dropdown filter button ache ("All Categories"), jeta diye card filter kora jay:
 - Personal
 - Academic
 - Competitive
@@ -26,90 +20,66 @@ jeta diye card gulo category onujayi filter kora jay:
 - Subjects
 
 === Resource Cards (Main Grid) ===
-- Note Vault: code diye personal note/file save o access korar feature (login lagena)
-- Update Files: Google Form er link, jekhane keu file/material submit korte pare
+- Note Vault: unique code diye personal text/code/image/PDF save o access (login charai, 30 din por auto-expire)
+- Update Files: Google Form link, jekhane students note/material submit korte pare
 - Upcoming Courses
 - Faculty List: teacher der details
-- Classroom Code: Google Classroom join korar code
-- Google Classroom: subject wise synced materials (DSA Lab, DSA Theory, SE
-  Theory, SE Lab, Data Comm Theory, IP Lab)
+- Classroom Code: Google Classroom join code
+- Google Classroom: subject wise synced materials (DSA Lab, DSA Theory, SE Theory, SE Lab, Data Comm Theory, IP Lab)
 - Class Routine: weekly class schedule
 - Exam Routine
-- Upcoming Hackathon
-- Upcoming CP (contest)
+- Upcoming Hackathon: Bangladesh-eligible live hackathons (Devpost Global/BD & Devfolio) protidin 1 bar auto-sync hoy (Online + BD Onsite)
+- Upcoming CP: Bangladesh-eligible live competitive programming contests (Codeforces, CodeChef, LeetCode, AtCoder) protidin 1 bar auto-sync hoy
+- Upcoming CTF: Bangladesh-eligible live Capture The Flag competitions (CTFtime) protidin 1 bar auto-sync hoy
 - Reference Links
 - Books
 - Suggestions
 - Notes
 - PQ Solutions (Previous Question Solutions)
-- Subject cards: DSA 2, Software Engg, Complex Variables, Numerical Methods,
-  Data Communication, Internet Prog. Lab
+- Subject cards (Admin panel theke subject er naam/code customize kora jay):
+  DSA 2, Software Engg, Complex Variables, Numerical Methods, Data Communication, Internet Prog. Lab
+
+=== Competitive Events (CP, Hackathon, CTF Auto-Sync) ===
+- Upcoming CP, Upcoming Hackathon, ebong Upcoming CTF card open korle Bangladesh theke participate kora jay emon Online + BD Onsite events er live list o direct link dekha jay.
+- Din e ekbar auto-sync hoy, ebong modal er upore "Sync Now" button diye instant refresh kora jay.
+- Admin jodi kono event manually pin/add kore, shetao list er upore alada kore dekhay.
+
+=== Startup Auto-Open Card ===
+- Admin chaile kono ekta specific card ("Auto-Open on Startup") set kore dite pare, jate user portal open korar sathe sathe oi card auto-popup hoy; cross korle abar normal view te chole ase.
 
 === Note Vault (kivabe kaj kore) ===
-- "Note Vault" card e click korle ekta modal khole, jekhane 2 ta tab thake:
-  1) "Open Note" - tumi tomar code likhle shei code diye save kora
-     note/text/code/image/PDF dekha jay
-  2) "Save New Note" - tumi nijer moto ekta unique code set kore (ba
-     "dice" button diye random code generate kore) text, code (multiple
-     language support soho, live run kora jay), image, ba PDF save korte paro
-- Kono login lagbe na, code ta i tomar chabi
-- Note gulo 30 din por automatically delete hoye jay
-- Save kora code snippet ba web (HTML/CSS/JS) note "Run" button diye
-  live execute/preview kora jay
+- "Note Vault" card e click korle 2 ta tab thake:
+  1) "Open Note" - saved code dile note/code/image/PDF dekha jay
+  2) "Save New Note" - nijer moto code set kore (ba dice button diye random code generate kore) text, runnable code (HTML/CSS/JS/Python/C/C++/Java), image, ba PDF save kora jay
+- Kono login lagbe na, 30 din por auto-delete hoy.
 
-=== Search (Cmd+K) ===
-Uporer search button e click korle, ba keyboard e Cmd+K (Mac) / Ctrl+K
-(Windows) chaple ekta search palette khole. Ekhane type korle shob card o
-resource item instant search hoy, arrow key diye navigate kore Enter e
-select kora jay.
+=== Admin Panel (admin.html — shudhu Firebase-authenticated admin er jonno) ===
+- Admin Firebase email/password diye login kore manage korte pare:
+  - Resources add/edit/reorder (serial #01, #02...) / multi-item bulk delete & bulk card clear
+  - Card Layout Manager (drag-drop order, hide/show) & Startup Auto-Open Card selector
+  - Editable Subject Card Names & Codes
+  - Portal Sync Center: Google Classroom Live Sync + CP/Hackathon/CTF Daily Sync
+  - AI Copilot: chobi (notice/routine/notes) scan ba text prompt theke post + PDF banano (Firebase ID Token verified)
+  - Google Drive Subject Archive (notehub3c2@gmail.com) & JSON/TXT Full Backup/Restore
 
-=== Notifications ===
-Kono notun resource/file add hole (admin panel theke), shei update
-notification hishebe bell icon e show hoy. Click korle shei resource ta
-shorasori khule jay.
-
-=== Admin Panel (shudhu admin er jonno) ===
-- Admin (Shuddha) email/password diye login kore
-- Prottek category er jonno alada kore Link, File Upload (Cloudinary er
-  madhome), Image, Plain Text, ba Passcode add korte pare
-- "Sync from Classroom" button diye Google Classroom theke notun material
-  automatically pull kora jay
-- Live stats dekha jay: koyjon active ache ebong total visit koto
-
-=== Kivabe Use Korte Hoy (Common Questions) ===
+=== Common Questions ===
 Q: Class routine kothay pabo?
-A: Homepage e "Class Routine" card e click korলে full weekly schedule
-   dekhte parbe.
+A: Homepage e "Class Routine" card e click korle full weekly schedule dekhte parbe.
+
+Q: Upcoming CP, Hackathon, ba CTF contest kothay dekhbo?
+A: Competitive category te "Upcoming CP", "Upcoming Hackathon", ar "Upcoming CTF" card open korlei Bangladesh theke eligible Online o BD Onsite upcoming event er link soho list pabe.
 
 Q: Note Vault kivabe kaj kore?
-A: Note Vault card e click kore "Open Note" tab e giye tomar code ta
-   likhte hobe. Code sothik hole tomar saved note/file dekha jabe. Notun
-   note save korte chaile "Save New Note" tab e giye nijer moto ekta
-   code set kore save korte parba.
-
-Q: Amar note ki kokhono delete hoye jay?
-A: Hae, note gulo save howar 30 din por automatically delete hoye jay.
+A: Note Vault card e click kore "Open Note" tab e giye code dile note khule jabe, ar "Save New Note" tab e nijer note/code/file save kora jay (30 din por auto-expire).
 
 Q: Search kivabe use korbo?
-A: Uporer search icon e click koro, ba keyboard e Ctrl+K (Windows) / Cmd+K
-   (Mac) chapo. Tarpor type korle shob resource instant search hobe.
-
-Q: Notun kono update ache kina kivabe bujhbo?
-A: Uporer notification bell icon e click korলে shob recent update dekha
-   jabe. Notun update thakle bell er upore ekta red number dekhabe.
+A: Uporer Search icon e click koro, ba Ctrl+K (Windows) / Cmd+K (Mac) chapo.
 
 Q: Dark/Light mode kivabe switch korbo?
 A: Navbar er "..." (more options) menu e giye "Toggle Theme" e click koro.
 
-Q: Google Classroom er material kothay pabo?
-A: "Google Classroom" card e click korle subject wise (DSA Lab, SE Theory,
-   Data Comm Theory, etc.) synced material dekhte parba.
-
 === Kono Question Answer Na Thakle ===
-Jodi kono question er answer ei information e na thake, tahole bolte hobe:
-"Eta niye amar kache exact information nei, tumi Shuddha (admin) er sathe
-directly jogajog koro ba 'Update Files' form ba notice ticker check koro."
-Kokhono nijer theke fake information banai deya jabe na.
+Jodi kono question er exact answer ei information e na thake, tahole bole dibe je tomar kache exact info nei, Shuddha (admin) er sathe jogajog korte ba notice ticker / "Update Files" form check korte bolbe. Fake information banano jabe na.
 `;
 
 module.exports = { PORTAL_INFO };

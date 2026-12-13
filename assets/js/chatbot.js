@@ -38,12 +38,14 @@
   let history = []; // { role: 'user'|'assistant', content: '...' }
 
   function linkify(text) {
-  const escaped = text
+  const escaped = String(text || '')
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;');
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
 
-  const urlRegex = /(https?:\/\/[^\s<]+)/g;
+  const urlRegex = /(https?:\/\/[^\s<>"'`]+)/g;
   return escaped.replace(urlRegex, (url) => {
     // Trailing punctuation (., ,, )) often gets caught accidentally — strip it off the link
     const trailingMatch = url.match(/[.,)]+$/);
@@ -115,7 +117,10 @@ function addMessage(text, who) {
       typingDiv.remove();
 
       if (!res.ok) {
-        addMessage('Dukkhito, ekhon answer dite parlam na. Ektu pore abar try koro.', 'bot');
+        const msg = (res.status === 429 && data && data.error)
+          ? data.error
+          : 'Dukkhito, ekhon answer dite parlam na. Ektu pore abar try koro.';
+        addMessage(msg, 'bot');
       } else {
         addMessage(data.reply, 'bot');
         history.push({ role: 'user', content: text });

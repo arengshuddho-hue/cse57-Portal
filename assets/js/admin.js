@@ -152,6 +152,7 @@ let driveConfig = {
   targetEmail: 'notehub3c2@gmail.com',
   rootFolderUrl: ''
 };
+let driveSyncSecret = '';
 
 function getCardDisplayName(cardId) {
   const custom = subjectMeta && subjectMeta[cardId];
@@ -609,6 +610,12 @@ onAuthStateChanged(auth, (user) => {
         targetEmail: cfg.targetEmail || 'notehub3c2@gmail.com',
         rootFolderUrl: cfg.rootFolderUrl || ''
       };
+      renderDriveConfigUI();
+    });
+
+    // Private Drive sync secret (admin-only under portalPrivate)
+    onValue(ref(db, 'portalPrivate/driveBackupSecret'), (snap) => {
+      driveSyncSecret = snap.exists() && snap.val() ? String(snap.val()) : '';
       renderDriveConfigUI();
     });
 
@@ -1121,9 +1128,18 @@ window.processAiRequest = async function() {
   submitBtn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> AI রিড করছে...';
 
   try {
+    const currentUser = auth.currentUser;
+    if (!currentUser) {
+      throw new Error('অ্যাডমিন সেশন পাওয়া যায়নি। অনুগ্রহ করে আবার লগইন করুন।');
+    }
+    const idToken = await currentUser.getIdToken();
+
     const res = await fetch('/api/admin-ai', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer ' + idToken
+      },
       body: JSON.stringify({
         prompt: prompt,
         image: aiAttachedImageBase64,
@@ -1282,6 +1298,7 @@ function buildFolderNamesMap(portalDataObj) {
 
 function renderDriveConfigUI() {
   const urlInp = document.getElementById('driveWebhookUrl');
+  const secretInp = document.getElementById('driveSyncSecret');
   const autoToggle = document.getElementById('driveAutoSyncToggle');
   const badge = document.getElementById('driveStatusBadge');
   const targetEl = document.getElementById('driveTargetAccount');
@@ -1289,6 +1306,9 @@ function renderDriveConfigUI() {
 
   if (urlInp && document.activeElement !== urlInp) {
     urlInp.value = driveConfig.url || '';
+  }
+  if (secretInp && document.activeElement !== secretInp) {
+    secretInp.value = driveSyncSecret || '';
   }
   if (autoToggle) {
     autoToggle.checked = driveConfig.autoSync !== false;
@@ -1317,10 +1337,12 @@ function renderDriveConfigUI() {
 
 async function postToDriveScript(payload) {
   if (!driveConfig.url) throw new Error('Drive Web App URL not configured.');
+  const secretToSend = (document.getElementById('driveSyncSecret')?.value || driveSyncSecret || '').trim();
+  const bodyPayload = secretToSend ? { ...payload, secret: secretToSend } : payload;
   const res = await fetch(driveConfig.url, {
     method: 'POST',
     headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-    body: JSON.stringify(payload)
+    body: JSON.stringify(bodyPayload)
   });
   if (!res.ok) throw new Error('Drive script HTTP ' + res.status);
   const json = await res.json();
@@ -1356,9 +1378,11 @@ async function triggerAutoDriveSync(categories) {
 
 window.saveDriveConfig = async function (silent = false) {
   const urlInp = document.getElementById('driveWebhookUrl');
+  const secretInp = document.getElementById('driveSyncSecret');
   const autoToggle = document.getElementById('driveAutoSyncToggle');
   const saveBtn = document.getElementById('saveDriveUrlBtn');
   const rawUrl = (urlInp ? urlInp.value : '').trim();
+  const rawSecret = (secretInp ? secretInp.value : driveSyncSecret || '').trim();
 
   if (rawUrl && !/^https:\/\/script\.google\.com\//i.test(rawUrl)) {
     return showInlineFeedback('driveSyncFeedback', 'err', 'Please paste a valid https://script.google.com/.../exec Web App URL.');
@@ -1376,7 +1400,9 @@ window.saveDriveConfig = async function (silent = false) {
       rootFolderUrl: driveConfig.rootFolderUrl || ''
     };
     await set(ref(db, 'portalConfig/driveBackup'), nextCfg);
+    await set(ref(db, 'portalPrivate/driveBackupSecret'), rawSecret || null);
     driveConfig = nextCfg;
+    driveSyncSecret = rawSecret;
     renderDriveConfigUI();
     if (!silent) {
       showInlineFeedback(
@@ -1420,10 +1446,13 @@ window.testDriveConnection = async function () {
       renderDriveConfigUI();
     }
 
-    const acctNote = data.matchesExpected === false
+    const baseNote = data.matchesExpected === false
       ? `Warning: Deployed under ${data.account} instead of notehub3c2@gmail.com!`
       : `Connected to Drive folder "${data.rootFolder}" (${data.account || 'notehub3c2@gmail.com'}).`;
-    showInlineFeedback('driveSyncFeedback', data.matchesExpected === false ? 'err' : 'ok', acctNote);
+    const secretNote = data.secretProtected
+      ? ' · Sync Secret enabled'
+      : ' · Tip: Set SYNC_SECRET in Apps Script for extra security';
+    showInlineFeedback('driveSyncFeedback', data.matchesExpected === false ? 'err' : 'ok', baseNote + secretNote);
   } catch (err) {
     showInlineFeedback('driveSyncFeedback', 'err', 'Connection test failed: ' + err.message);
   } finally {

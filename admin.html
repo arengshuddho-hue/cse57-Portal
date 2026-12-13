@@ -474,6 +474,11 @@
           </div>
         </div>
 
+        <div class="form-group" style="margin-top:10px;">
+          <label for="driveSyncSecret"><i class="fa-solid fa-key"></i> Sync Secret Token (optional — matches <code>SYNC_SECRET</code> in Apps Script)</label>
+          <input type="password" id="driveSyncSecret" autocomplete="off" placeholder="Set SYNC_SECRET in Apps Script Script Properties and paste the same token here" style="font-size:0.84rem; padding:9px 12px;">
+        </div>
+
         <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; margin-bottom:14px;">
           <label style="display:inline-flex; align-items:center; gap:8px; margin:0; cursor:pointer; font-size:0.83rem; color:var(--text-main);">
             <input type="checkbox" id="driveAutoSyncToggle" checked onchange="saveDriveConfig(true)" style="width:auto;">
@@ -502,9 +507,9 @@
         <summary><i class="fa-solid fa-circle-question" style="color:var(--accent-blue);"></i> One-Time Setup Guide for notehub3c2@gmail.com (2 minutes)</summary>
         <ol class="setup-steps">
           <li>Sign in to <a href="https://script.google.com" target="_blank" style="color:var(--accent-blue);">script.google.com</a> using <strong>notehub3c2@gmail.com</strong> and click <strong>New project</strong>.</li>
-          <li>Copy the script below (or open <code>google-apps-script/DriveBackup.gs</code>), paste it in, and save.</li>
+          <li>Copy the script below (or open <code>google-apps-script/DriveBackup.gs</code>), paste it in, and (recommended) add a <code>SYNC_SECRET</code> under <strong>Project Settings → Script Properties</strong>.</li>
           <li>Click <strong>Deploy → New deployment → Web app</strong>, set <strong>Execute as: Me (notehub3c2@gmail.com)</strong> and <strong>Who has access: Anyone</strong>, then authorize Drive access.</li>
-          <li>Paste the generated <code>.../exec</code> Web App URL above and click <strong>Save</strong> &amp; <strong>Test</strong>.</li>
+          <li>Paste the generated <code>.../exec</code> Web App URL and matching Sync Secret above, then click <strong>Save</strong> &amp; <strong>Test</strong>.</li>
         </ol>
         <button class="btn btn-secondary" id="copyGsBtn" onclick="copyAppsScriptCode()" style="padding:7px 14px; font-size:0.8rem;">
           <i class="fa-solid fa-copy"></i> Copy DriveBackup.gs Code

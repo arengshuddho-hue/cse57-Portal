@@ -400,7 +400,7 @@ function build_ticker(){
   const doubled = [...items, ...items, ...items];
   track.innerHTML = doubled.map(t => {
     const text = typeof t === 'string' ? t : (t.text || t.content || '');
-    return `<span class="ticker-item"><i class="fa-solid fa-bolt"></i>${text}</span><span style="color:var(--gold);opacity:0.35;padding:0 4px">&#9670;</span>`;
+    return `<span class="ticker-item"><i class="fa-solid fa-bolt"></i>${escapeHtml(text)}</span><span style="color:var(--gold);opacity:0.35;padding:0 4px">&#9670;</span>`;
   }).join('');
 }
 
@@ -613,33 +613,43 @@ window.open_modal = function(name, code, key, icon){
     }
 
     if (type === 'image') {
+      const safeUrl = safeExternalUrl(content);
       const wrap = document.createElement('div');
       wrap.className = 'routine-img-wrap';
-      wrap.innerHTML = `<img src="${content}" alt="${title}">`;
+      wrap.innerHTML = `<img src="${escapeHtml(safeUrl)}" alt="${escapeHtml(title)}">`;
       list.appendChild(wrap);
       
       const a = document.createElement('a');
-      a.href = content; a.target = '_blank'; a.className = 'pdf-item img-type';
-      a.innerHTML = `<div class="fi"><i class="fa-solid fa-expand"></i></div><span class="pdf-label">${title} (Full Screen)</span><span class="pdf-num">0${i+1}</span>`;
+      a.href = safeUrl; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.className = 'pdf-item img-type';
+      a.innerHTML = `<div class="fi"><i class="fa-solid fa-expand"></i></div><span class="pdf-label">${escapeHtml(title)} (Full Screen)</span><span class="pdf-num">0${i+1}</span>`;
       list.appendChild(a);
     } 
     else if (type === 'text') {
       const div = document.createElement('div');
       div.className = 'info-box';
-      div.innerHTML = `<i class="fa-solid fa-circle-info"></i> <div><strong>${title}</strong><br>${content}</div>`;
+      div.innerHTML = `<i class="fa-solid fa-circle-info"></i> <div><strong>${escapeHtml(title)}</strong><br>${escapeHtml(content).replace(/\n/g, '<br>')}</div>`;
       list.appendChild(div);
     }
     else if (type === 'code') {
       const div = document.createElement('div');
       div.className = 'pdf-item code-type';
-      div.innerHTML = `<div class="fi"><i class="fa-solid fa-hashtag"></i></div><span class="pdf-label">${title}</span><span class="code-chip" onclick="copy_code(this,'${content}')">${content}</span>`;
+      div.innerHTML = `<div class="fi"><i class="fa-solid fa-hashtag"></i></div><span class="pdf-label">${escapeHtml(title)}</span>`;
+      const chip = document.createElement('span');
+      chip.className = 'code-chip';
+      chip.textContent = content;
+      chip.addEventListener('click', () => window.copy_code(chip, content));
+      div.appendChild(chip);
       list.appendChild(div);
     }
     else {
       // Default: Link (PDF, YouTube, etc.)
+      const safeUrl = safeExternalUrl(content);
       const a = document.createElement('a');
-      a.href = content; a.target = '_blank'; a.className = 'pdf-item pdf-type';
-      a.onclick = (ev) => openFileOfflineAware(content, ev);
+      a.href = safeUrl; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.className = 'pdf-item pdf-type';
+      a.onclick = (ev) => {
+        if (safeUrl === '#') { ev.preventDefault(); return false; }
+        return openFileOfflineAware(safeUrl, ev);
+      };
       
       let iconClass = 'fa-file-pdf';
       let iconColorClass = 'pdf-type'; 
@@ -657,7 +667,7 @@ window.open_modal = function(name, code, key, icon){
         iconColorClass = 'routine-type';
       }
       
-      a.innerHTML = `<div class="fi ${iconColorClass}"><i class="${iconClass.includes('fa-brands') ? '' : 'fa-solid'} ${iconClass}"></i></div><span class="pdf-label">${title}</span><span class="pdf-num">0${i+1}</span><i class="fa-solid fa-arrow-right pdf-arrow"></i>`;
+      a.innerHTML = `<div class="fi ${iconColorClass}"><i class="${iconClass.includes('fa-brands') ? '' : 'fa-solid'} ${iconClass}"></i></div><span class="pdf-label">${escapeHtml(title)}</span><span class="pdf-num">0${i+1}</span><i class="fa-solid fa-arrow-right pdf-arrow"></i>`;
       list.appendChild(a);
     }
   });
@@ -1194,9 +1204,21 @@ window.fetchVaultNote = async function(){
 }
 
 function escapeHtml(str){
-  const div = document.createElement('div');
-  div.textContent = str;
-  return div.innerHTML;
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function safeExternalUrl(raw){
+  const val = String(raw || '').trim();
+  if (!val) return '#';
+  if (/^(https?:\/\/|mailto:)/i.test(val) || /^(\.\/|\/)?assets\//i.test(val)) {
+    return val;
+  }
+  return '#';
 }
 
 function getExpiryLabel(createdAt){
@@ -1233,9 +1255,11 @@ function renderVaultNote(note, code){
       bodyHtml = `<pre class="vault-note-code"><code>${escapeHtml(note.content)}</code></pre><div id="vaultRunOutput"></div>`;
     }
   } else if(note.mode === 'image'){
-    bodyHtml = `<div class="vault-note-image"><img src="${note.content}" alt="Saved note image"></div>`;
+    const safeImg = safeExternalUrl(note.content);
+    bodyHtml = `<div class="vault-note-image"><img src="${escapeHtml(safeImg)}" alt="Saved note image"></div>`;
   } else if(note.mode === 'pdf'){
-    bodyHtml = `<a class="vault-note-pdf-link" href="${note.content}" target="_blank"><i class="fa-solid fa-file-pdf"></i> Open PDF <i class="fa-solid fa-arrow-up-right-from-square" style="margin-left:auto"></i></a>`;
+    const safePdf = safeExternalUrl(note.content);
+    bodyHtml = `<a class="vault-note-pdf-link" href="${escapeHtml(safePdf)}" target="_blank" rel="noopener noreferrer"><i class="fa-solid fa-file-pdf"></i> Open PDF <i class="fa-solid fa-arrow-up-right-from-square" style="margin-left:auto"></i></a>`;
   }
 
   const canExpand = (note.mode === 'text' || (note.mode === 'code' && note.language !== 'web'));
@@ -1445,11 +1469,11 @@ function renderNotifications(){
     const meta = CATEGORY_META[n.category] || { label: n.category, icon: 'fa-circle-info' };
     const isNew = n.timestamp > notifLastSeen;
     return `
-      <div class="notif-row ${isNew ? 'unread' : ''}" data-category="${n.category}">
-        <div class="notif-icon"><i class="fa-solid ${meta.icon}"></i></div>
+      <div class="notif-row ${isNew ? 'unread' : ''}" data-category="${escapeHtml(n.category)}">
+        <div class="notif-icon"><i class="fa-solid ${escapeHtml(meta.icon)}"></i></div>
         <div class="notif-text">
           <div class="notif-title">${escapeHtml(n.title || meta.label)}</div>
-          <div class="notif-meta">${meta.label} · ${getTimeAgo(n.timestamp)}</div>
+          <div class="notif-meta">${escapeHtml(meta.label)} · ${escapeHtml(getTimeAgo(n.timestamp))}</div>
         </div>
         ${isNew ? '<span class="notif-dot"></span>' : ''}
       </div>`;
@@ -1579,8 +1603,8 @@ async function executeCode(content, lang, outBox, runBtn){
 
 function buildWebSrcdoc(parts){
   const html = (parts && parts.html) || '';
-  const css = (parts && parts.css) || '';
-  const js = (parts && parts.js) || '';
+  const css = String((parts && parts.css) || '').replace(/<\/style/gi, '<\\/style');
+  const js = String((parts && parts.js) || '').replace(/<\/script/gi, '<\\/script');
   return `<!DOCTYPE html><html><head><style>${css}</style></head><body>${html}<script>${js}<\/script></body></html>`;
 }
 
@@ -1590,7 +1614,7 @@ function renderWebPreview(parts, outBox){
     <div class="vault-run-output">
       <div class="vault-run-output-header"><span><i class="fa-solid fa-eye"></i> Live Preview</span></div>
       <div class="vault-run-iframe-wrap">
-        <iframe sandbox="allow-scripts allow-modals"></iframe>
+        <iframe sandbox="allow-scripts"></iframe>
       </div>
     </div>`;
   const iframe = outBox.querySelector('iframe');
