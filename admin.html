@@ -226,7 +226,9 @@
         <div class="card-title">
           <i class="fa-solid fa-cloud-arrow-up"></i> Manage & Add Resources
         </div>
-        <span class="card-badge">Publishing</span>
+        <button class="btn btn-danger" onclick="openBulkClearModal()" style="padding:7px 13px; font-size:0.8rem;">
+          <i class="fa-solid fa-broom"></i> Clear Multiple Cards
+        </button>
       </div>
 
       <!-- Category Selector -->
@@ -300,11 +302,18 @@
 
       <!-- Current Items in Category List -->
       <div>
-        <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-bottom: 12px;">
+        <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin-bottom: 12px;">
           <div style="font-size: 0.9rem; font-weight: 600; color: var(--text-main);">
             <i class="fa-solid fa-list-check" style="color:var(--accent-blue)"></i> Existing Items in Selected Category
           </div>
-          <span style="font-size: 0.74rem; color: var(--text-dim);">Serial order (#01, #02...) · Use ↑ ↓ to reorder</span>
+          <div id="itemBulkBar" class="item-bulk-bar" style="display:none;">
+            <label class="bulk-select-all-lbl">
+              <input type="checkbox" id="selectAllItemsCb" onchange="toggleSelectAllItems(this.checked)"> Select All
+            </label>
+            <button class="btn btn-danger" id="deleteSelectedItemsBtn" onclick="deleteSelectedItems()" style="display:none; padding:5px 11px; font-size:0.76rem;">
+              <i class="fa-solid fa-trash"></i> Delete Selected (<span id="selectedItemsCount">0</span>)
+            </button>
+          </div>
         </div>
         <div class="item-list" id="itemList"></div>
       </div>
@@ -720,6 +729,46 @@
   </div>
 </div>
 
+<!-- Bulk Clear Multiple Cards Modal -->
+<div id="bulkClearModalOverlay" class="modal-overlay" style="display:none;" onclick="if(event.target===this)closeBulkClearModal()">
+  <div class="modal-card" style="max-width: 600px;">
+    <div class="modal-header">
+      <div class="modal-title">
+        <i class="fa-solid fa-broom" style="color:#f87171;"></i> Clear Multiple Cards Data
+      </div>
+      <button class="modal-close" onclick="closeBulkClearModal()"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+
+    <div class="card-subtitle" style="margin-bottom:12px;">
+      Select one or more cards below to delete all stored notes, links, and files inside them from the live portal.
+    </div>
+
+    <div class="bulk-quick-actions">
+      <button type="button" class="btn btn-secondary" style="padding:6px 11px; font-size:0.78rem;" onclick="selectBulkCardsPreset('nonempty')">
+        Select All With Data
+      </button>
+      <button type="button" class="btn btn-secondary" style="padding:6px 11px; font-size:0.78rem;" onclick="selectBulkCardsPreset('subjects')">
+        Select All Subjects
+      </button>
+      <button type="button" class="btn btn-secondary" style="padding:6px 11px; font-size:0.78rem;" onclick="selectBulkCardsPreset('none')">
+        Clear Selection
+      </button>
+    </div>
+
+    <div id="bulkClearCardsList" class="bulk-cards-list"></div>
+
+    <div class="bulk-modal-footer">
+      <span id="bulkClearSummary" style="font-size:0.82rem; color:var(--text-muted);">0 cards selected</span>
+      <div style="display:flex; gap:10px;">
+        <button class="btn btn-secondary" onclick="closeBulkClearModal()">Cancel</button>
+        <button class="btn btn-danger" id="bulkClearConfirmBtn" onclick="confirmBulkClearCards()" disabled style="padding:9px 16px; font-size:0.84rem;">
+          <i class="fa-solid fa-trash"></i> Delete Selected Data
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <script>
   function toggleMenu() {
     document.getElementById('dropdownMenu').classList.toggle('open');
@@ -756,6 +805,11 @@
 
   document.addEventListener('keydown', function(e) {
     if (e.key !== 'Escape') return;
+    const bulkModal = document.getElementById('bulkClearModalOverlay');
+    if (bulkModal && bulkModal.style.display !== 'none') {
+      if (typeof window.closeBulkClearModal === 'function') window.closeBulkClearModal();
+      return;
+    }
     const editModal = document.getElementById('editModalOverlay');
     if (editModal && editModal.style.display !== 'none') {
       if (typeof window.closeEditModal === 'function') window.closeEditModal();

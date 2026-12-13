@@ -528,6 +528,8 @@ onAuthStateChanged(auth, (user) => {
       renderDriveConfigUI();
     });
   } else {
+    if (typeof window.closeBulkClearModal === 'function') window.closeBulkClearModal();
+    if (typeof window.closeEditModal === 'function') window.closeEditModal();
     if (typeof window.switchAdminView === 'function') window.switchAdminView('overview');
     document.getElementById('loginScreen').style.display = 'block';
     document.getElementById('adminScreen').style.display = 'none';
@@ -606,6 +608,9 @@ window.renderItems = function() {
   const category = document.getElementById('categorySelect').value;
   const items = dbData[category] || [];
   const listEl = document.getElementById('itemList');
+  const bulkBar = document.getElementById('itemBulkBar');
+  const selectAllCb = document.getElementById('selectAllItemsCb');
+  const delSelBtn = document.getElementById('deleteSelectedItemsBtn');
   
   if(category === 'TICKER') {
     document.getElementById('itemType').disabled = true;
@@ -617,6 +622,10 @@ window.renderItems = function() {
     document.getElementById('itemContent').placeholder = "Paste your link here, or write your text...";
   }
   
+  if (selectAllCb) selectAllCb.checked = false;
+  if (delSelBtn) delSelBtn.style.display = 'none';
+  if (bulkBar) bulkBar.style.display = items.length ? 'flex' : 'none';
+
   listEl.innerHTML = '';
   if (items.length === 0) {
     listEl.innerHTML = '<div style="color:#888; text-align:center; padding: 20px;">No items found.</div>';
@@ -637,6 +646,7 @@ window.renderItems = function() {
     }
     
     div.innerHTML = `
+      <input type="checkbox" class="item-select-cb" data-index="${index}" onchange="updateSelectedItemsUI()" title="Select item">
       <span class="item-serial">#${serial}</span>
       <div class="item-content">${displayStr}</div>
       <div class="item-actions">
@@ -648,6 +658,46 @@ window.renderItems = function() {
     `;
     listEl.appendChild(div);
   });
+};
+
+window.updateSelectedItemsUI = function() {
+  const cbs = Array.from(document.querySelectorAll('#itemList .item-select-cb'));
+  const checkedCount = cbs.filter(cb => cb.checked).length;
+  const selectAllCb = document.getElementById('selectAllItemsCb');
+  const delSelBtn = document.getElementById('deleteSelectedItemsBtn');
+  const countSpan = document.getElementById('selectedItemsCount');
+
+  if (selectAllCb) {
+    selectAllCb.checked = cbs.length > 0 && checkedCount === cbs.length;
+  }
+  if (countSpan) countSpan.textContent = checkedCount;
+  if (delSelBtn) delSelBtn.style.display = checkedCount > 0 ? 'inline-flex' : 'none';
+};
+
+window.toggleSelectAllItems = function(checked) {
+  document.querySelectorAll('#itemList .item-select-cb').forEach(cb => {
+    cb.checked = !!checked;
+  });
+  window.updateSelectedItemsUI();
+};
+
+window.deleteSelectedItems = async function() {
+  const category = document.getElementById('categorySelect').value;
+  const selectedIndices = new Set(
+    Array.from(document.querySelectorAll('#itemList .item-select-cb:checked')).map(cb => Number(cb.dataset.index))
+  );
+  if (!selectedIndices.size) return;
+  const label = getCategoryFolderLabel(category);
+  if (!confirm(`Delete ${selectedIndices.size} selected item(s) from "${label}"?`)) return;
+
+  dbData[category] = (dbData[category] || []).filter((_, idx) => !selectedIndices.has(idx));
+  try {
+    await set(ref(db, 'portalData'), dbData);
+    window.renderItems();
+    triggerAutoDriveSync([category]);
+  } catch (err) {
+    alert('Bulk delete failed: ' + err.message);
+  }
 };
 
 window.moveItem = async function(category, index, dir) {
@@ -1472,5 +1522,169 @@ window.importBackupJson = async function (input) {
     showInlineFeedback('localBackupFeedback', 'err', 'Restore failed: ' + err.message);
   } finally {
     input.value = '';
+  }
+};
+
+// ===== Feature 4: Bulk Clear Multiple Cards Data =====
+const BULK_CLEAR_EXTRA_CARDS = [
+  { id: 'TICKER',         icon: 'fa-bolt',          isSubject: false },
+  { id: 'GC_DSA_LAB',     icon: 'fa-flask',         isSubject: false },
+  { id: 'GC_DSA_THEORY',  icon: 'fa-sitemap',       isSubject: false },
+  { id: 'GC_SE_THEORY',   icon: 'fa-diagram-project', isSubject: false },
+  { id: 'GC_SE_LAB',      icon: 'fa-laptop-code',   isSubject: false },
+  { id: 'GC_DCOM_THEORY', icon: 'fa-network-wired', isSubject: false },
+  { id: 'GC_IPLAB',       icon: 'fa-globe',         isSubject: false },
+  { id: 'SECRETC',        icon: 'fa-lock',          isSubject: false }
+];
+
+function getBulkClearCategories() {
+  const entries = [];
+  const seen = new Set();
+
+  ALL_CARDS.forEach(c => {
+    if (c.id === 'VAULT' || c.id === 'UPDATE') return;
+    seen.add(c.id);
+    entries.push({
+      id: c.id,
+      name: getCategoryFolderLabel(c.id),
+      icon: c.icon,
+      isSubject: c.cat === 'subjects',
+      count: Array.isArray(dbData[c.id]) ? dbData[c.id].length : 0
+    });
+  });
+
+  BULK_CLEAR_EXTRA_CARDS.forEach(extra => {
+    if (seen.has(extra.id)) return;
+    seen.add(extra.id);
+    entries.push({
+      id: extra.id,
+      name: getCategoryFolderLabel(extra.id),
+      icon: extra.icon,
+      isSubject: extra.isSubject,
+      count: Array.isArray(dbData[extra.id]) ? dbData[extra.id].length : 0
+    });
+  });
+
+  Object.keys(dbData || {}).forEach(k => {
+    if (!seen.has(k) && Array.isArray(dbData[k])) {
+      entries.push({
+        id: k,
+        name: getCategoryFolderLabel(k),
+        icon: 'fa-folder',
+        isSubject: false,
+        count: dbData[k].length
+      });
+    }
+  });
+
+  return entries;
+}
+
+window.openBulkClearModal = function () {
+  const listEl = document.getElementById('bulkClearCardsList');
+  const overlay = document.getElementById('bulkClearModalOverlay');
+  if (!listEl || !overlay) return;
+
+  const categories = getBulkClearCategories();
+  listEl.innerHTML = categories.map(cat => {
+    const isEmpty = cat.count === 0;
+    return `
+      <label class="bulk-card-row ${isEmpty ? 'is-empty' : ''}" data-bulk-card="${escapeHtml(cat.id)}">
+        <input type="checkbox" class="bulk-card-cb" value="${escapeHtml(cat.id)}" data-count="${cat.count}" data-subject="${cat.isSubject ? '1' : '0'}" ${isEmpty ? 'disabled' : ''} onchange="updateBulkClearSummary()">
+        <div class="layout-icon"><i class="fa-solid ${cat.icon}"></i></div>
+        <span class="bulk-card-name">${escapeHtml(cat.name)}</span>
+        <span class="bulk-card-count ${isEmpty ? '' : 'has-data'}">${isEmpty ? 'Empty' : `${cat.count} item${cat.count === 1 ? '' : 's'}`}</span>
+      </label>`;
+  }).join('');
+
+  window.updateBulkClearSummary();
+  overlay.style.display = 'flex';
+};
+
+window.closeBulkClearModal = function () {
+  const overlay = document.getElementById('bulkClearModalOverlay');
+  if (overlay) overlay.style.display = 'none';
+};
+
+window.updateBulkClearSummary = function () {
+  const cbs = Array.from(document.querySelectorAll('#bulkClearCardsList .bulk-card-cb'));
+  let selectedCards = 0;
+  let totalItems = 0;
+
+  cbs.forEach(cb => {
+    const row = cb.closest('.bulk-card-row');
+    if (cb.checked) {
+      selectedCards++;
+      totalItems += Number(cb.dataset.count || 0);
+      if (row) row.classList.add('is-selected');
+    } else if (row) {
+      row.classList.remove('is-selected');
+    }
+  });
+
+  const summaryEl = document.getElementById('bulkClearSummary');
+  const confirmBtn = document.getElementById('bulkClearConfirmBtn');
+  if (summaryEl) {
+    summaryEl.textContent = selectedCards
+      ? `${selectedCards} card(s) selected · ${totalItems} item(s) will be deleted`
+      : '0 cards selected';
+  }
+  if (confirmBtn) {
+    confirmBtn.disabled = selectedCards === 0;
+  }
+};
+
+window.selectBulkCardsPreset = function (mode) {
+  const cbs = Array.from(document.querySelectorAll('#bulkClearCardsList .bulk-card-cb'));
+  cbs.forEach(cb => {
+    if (cb.disabled) {
+      cb.checked = false;
+      return;
+    }
+    if (mode === 'nonempty') {
+      cb.checked = cb.value !== 'SECRETC';
+    } else if (mode === 'subjects') {
+      cb.checked = cb.dataset.subject === '1';
+    } else {
+      cb.checked = false;
+    }
+  });
+  window.updateBulkClearSummary();
+};
+
+window.confirmBulkClearCards = async function () {
+  const selected = Array.from(document.querySelectorAll('#bulkClearCardsList .bulk-card-cb:checked'));
+  if (!selected.length) return;
+
+  const keys = selected.map(cb => cb.value);
+  const totalItems = selected.reduce((sum, cb) => sum + Number(cb.dataset.count || 0), 0);
+  const namesPreview = keys.slice(0, 4).map(k => getCategoryFolderLabel(k)).join(', ') + (keys.length > 4 ? ` +${keys.length - 4} more` : '');
+
+  if (!confirm(`Delete ALL data (${totalItems} items) from ${keys.length} selected card(s)?\n\nCards: ${namesPreview}`)) {
+    return;
+  }
+
+  const btn = document.getElementById('bulkClearConfirmBtn');
+  if (btn) {
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Deleting...';
+  }
+
+  try {
+    keys.forEach(k => {
+      dbData[k] = [];
+    });
+    await set(ref(db, 'portalData'), dbData);
+    window.renderItems();
+    window.closeBulkClearModal();
+    triggerAutoDriveSync(keys);
+    alert(`Cleared ${totalItems} item(s) from ${keys.length} card(s)!`);
+  } catch (err) {
+    alert('Bulk clear failed: ' + err.message);
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = '<i class="fa-solid fa-trash"></i> Delete Selected Data';
+    }
   }
 };
