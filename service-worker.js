@@ -1,4 +1,4 @@
-const CACHE_NAME = 'cse57c-portal-v7';
+const CACHE_NAME = 'cse57c-portal-v8';
 
 const PRECACHE_URLS = [
   './',
@@ -48,7 +48,7 @@ self.addEventListener('fetch', (event) => {
   }
 
   if (req.url.startsWith(self.location.origin)) {
-    const isCodeOrDoc = /\.(html|css|js|json)(\?|$)/i.test(req.url);
+    const isCodeOrDoc = /\.(html|css|js|json|gs)(\?|$)/i.test(req.url);
     if (isCodeOrDoc) {
       event.respondWith(
         fetch(req)

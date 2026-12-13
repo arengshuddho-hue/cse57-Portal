@@ -62,6 +62,12 @@ let cardLayout = null;   // [{id, hidden}]
 let dragIndex = null;
 let currentAutoOpenCard = '';
 let subjectMeta = {};    // { [id]: { name, code } }
+let driveConfig = {
+  url: '',
+  autoSync: true,
+  targetEmail: 'notehub3c2@gmail.com',
+  rootFolderUrl: ''
+};
 
 function getCardDisplayName(cardId) {
   const custom = subjectMeta && subjectMeta[cardId];
@@ -509,6 +515,18 @@ onAuthStateChanged(auth, (user) => {
       window.renderAutoOpenOptions(false);
       syncSubjectOptionLabels();
     });
+
+    // Google Drive subject archive config
+    onValue(ref(db, 'portalConfig/driveBackup'), (snap) => {
+      const cfg = snap.val() || {};
+      driveConfig = {
+        url: cfg.url || '',
+        autoSync: cfg.autoSync !== false,
+        targetEmail: cfg.targetEmail || 'notehub3c2@gmail.com',
+        rootFolderUrl: cfg.rootFolderUrl || ''
+      };
+      renderDriveConfigUI();
+    });
   } else {
     if (typeof window.switchAdminView === 'function') window.switchAdminView('overview');
     document.getElementById('loginScreen').style.display = 'block';
@@ -555,10 +573,13 @@ window.toggleInputMode = function() {
   }
 };
 
-async function uploadFileToCloudinary(file) {
+async function uploadFileToCloudinary(file, category) {
   const formData = new FormData();
   formData.append('file', file);
   formData.append('upload_preset', CLOUDINARY_UPLOAD_PRESET);
+  if (category) {
+    formData.append('folder', 'cse57/' + category);
+  }
 
   const isPdf = file.type === 'application/pdf';
   const resourceType = isPdf ? 'raw' : 'auto';
@@ -575,6 +596,10 @@ async function uploadFileToCloudinary(file) {
 
   const data = await res.json();
   return data.secure_url;
+}
+
+function padSerial(n) {
+  return n < 10 ? '0' + n : String(n);
 }
 
 window.renderItems = function() {
@@ -601,24 +626,45 @@ window.renderItems = function() {
   items.forEach((item, index) => {
     const div = document.createElement('div');
     div.className = 'item';
+    const serial = padSerial(index + 1);
     
     let displayStr = '';
     if (typeof item === 'string') {
-      displayStr = `<span style="color:#888;">[Legacy Data]</span> ${item}`;
+      displayStr = `<span style="color:#888;">[Legacy Data]</span> ${escapeHtml(item)}`;
     } else {
       const typeIcon = item.type === 'link' ? '🔗' : item.type === 'text' ? '📝' : item.type === 'image' ? '🖼️' : item.type === 'file' ? '📤' : '🔢';
-      displayStr = `<strong>${item.title || '(No Title)'}</strong> <span style="color:#888; font-size:12px;">${typeIcon} ${item.type || 'Ticker'}</span><br><small style="color:#aaa;">${item.content}</small>`;
+      displayStr = `<strong>${escapeHtml(item.title || '(No Title)')}</strong> <span style="color:#888; font-size:12px;">${typeIcon} ${escapeHtml(item.type || 'Ticker')}</span><br><small style="color:#aaa;">${escapeHtml(item.content)}</small>`;
     }
     
     div.innerHTML = `
+      <span class="item-serial">#${serial}</span>
       <div class="item-content">${displayStr}</div>
-      <div style="display:flex; gap:8px; align-items:center;">
+      <div class="item-actions">
+        <button class="layout-btn" title="Move up" onclick="moveItem('${category}', ${index}, -1)" ${index === 0 ? 'disabled style="opacity:0.35;cursor:not-allowed;"' : ''}><i class="fa-solid fa-arrow-up"></i></button>
+        <button class="layout-btn" title="Move down" onclick="moveItem('${category}', ${index}, 1)" ${index === items.length - 1 ? 'disabled style="opacity:0.35;cursor:not-allowed;"' : ''}><i class="fa-solid fa-arrow-down"></i></button>
         <button class="btn btn-secondary" onclick="openEditItem('${category}', ${index})" style="padding:6px 12px; font-size:12px;"><i class="fa-solid fa-pen-to-square"></i> Edit</button>
         <button class="btn btn-danger" onclick="deleteItem('${category}', ${index})" style="padding:6px 12px; font-size:12px;"><i class="fa-solid fa-trash"></i> Delete</button>
       </div>
     `;
     listEl.appendChild(div);
   });
+};
+
+window.moveItem = async function(category, index, dir) {
+  const list = dbData[category];
+  if (!Array.isArray(list)) return;
+  const target = index + dir;
+  if (target < 0 || target >= list.length) return;
+  const tmp = list[index];
+  list[index] = list[target];
+  list[target] = tmp;
+  window.renderItems();
+  try {
+    await set(ref(db, 'portalData'), dbData);
+    triggerAutoDriveSync([category]);
+  } catch (err) {
+    alert('Reorder save failed: ' + err.message);
+  }
 };
 
 window.addItem = async function() {
@@ -640,7 +686,7 @@ window.addItem = async function() {
     saveBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Uploading...';
 
     try {
-      const url = await uploadFileToCloudinary(file);
+      const url = await uploadFileToCloudinary(file, category);
       const isPdf = file.type === 'application/pdf';
       valToSave = { type: isPdf ? 'file' : 'image', title, content: url };
     } catch (err) {
@@ -677,6 +723,7 @@ window.addItem = async function() {
       });
     }
 
+    triggerAutoDriveSync([category]);
     document.getElementById('itemTitle').value = '';
     document.getElementById('itemContent').value = '';
     alert('Item Added Successfully!');
@@ -684,10 +731,11 @@ window.addItem = async function() {
     alert('Something went wrong: ' + err.message);
   }
 };
-window.deleteItem = function(category, index) {
+window.deleteItem = async function(category, index) {
   if (confirm('Are you sure you want to delete this?')) {
     dbData[category].splice(index, 1);
-    set(ref(db, 'portalData'), dbData);
+    await set(ref(db, 'portalData'), dbData);
+    triggerAutoDriveSync([category]);
   }
 };
 
@@ -731,6 +779,9 @@ window.syncClassroom = async function() {
           title: newItems.length + ' new Classroom material(s)',
           timestamp: Date.now()
         });
+
+        const touched = [...new Set(newItems.map(i => i.category || 'GCLASSROOM'))];
+        triggerAutoDriveSync(touched);
       }
 
       let html = '';
@@ -870,6 +921,7 @@ window.saveEditedItem = async function() {
     }
 
     await set(ref(db, 'portalData'), dbData);
+    triggerAutoDriveSync(newCat !== editingCategory ? [editingCategory, newCat] : [newCat]);
     window.closeEditModal();
     window.renderItems();
     alert('Item updated successfully!');
@@ -1014,7 +1066,7 @@ window.publishAiPost = async function() {
       const pdfFile = new File([pdfBlob], cleanFileName, { type: 'application/pdf' });
 
       // Upload to Cloudinary
-      const pdfUrl = await uploadFileToCloudinary(pdfFile);
+      const pdfUrl = await uploadFileToCloudinary(pdfFile, category);
       itemToSave = {
         type: 'file',
         title: title,
@@ -1043,6 +1095,7 @@ window.publishAiPost = async function() {
       });
     }
 
+    triggerAutoDriveSync([category]);
     alert(`সফলভাবে [${category}] সেকশনে পাবলিশ করা হয়েছে!`);
 
     // Reset AI state
@@ -1059,5 +1112,365 @@ window.publishAiPost = async function() {
   } finally {
     pubBtn.disabled = false;
     pubBtn.innerHTML = '<i class="fa-solid fa-rocket"></i> Approve & Publish';
+  }
+};
+
+// ===== Feature 3: Google Drive Subject Archive & Local Backup/Restore =====
+const EXTRA_FOLDER_LABELS = {
+  TICKER: 'Info Ticker',
+  SECRETC: 'Section C (Secret)',
+  GC_DSA_LAB: 'Google Classroom - DSA Lab',
+  GC_DSA_THEORY: 'Google Classroom - DSA II Theory',
+  GC_SE_THEORY: 'Google Classroom - SE Theory',
+  GC_SE_LAB: 'Google Classroom - SE Lab',
+  GC_DCOM_THEORY: 'Google Classroom - Data Comm Theory',
+  GC_IPLAB: 'Google Classroom - IP Lab'
+};
+
+function getCategoryFolderLabel(catKey) {
+  if (EXTRA_FOLDER_LABELS[catKey]) return EXTRA_FOLDER_LABELS[catKey];
+  if (ALL_CARDS.some(c => c.id === catKey)) return getCardDisplayName(catKey);
+  return catKey;
+}
+
+function buildFolderNamesMap(portalDataObj) {
+  const map = {};
+  Object.keys(portalDataObj || {}).forEach(k => {
+    map[k] = getCategoryFolderLabel(k);
+  });
+  return map;
+}
+
+function renderDriveConfigUI() {
+  const urlInp = document.getElementById('driveWebhookUrl');
+  const autoToggle = document.getElementById('driveAutoSyncToggle');
+  const badge = document.getElementById('driveStatusBadge');
+  const targetEl = document.getElementById('driveTargetAccount');
+  const folderLink = document.getElementById('driveOpenFolderLink');
+
+  if (urlInp && document.activeElement !== urlInp) {
+    urlInp.value = driveConfig.url || '';
+  }
+  if (autoToggle) {
+    autoToggle.checked = driveConfig.autoSync !== false;
+  }
+  if (targetEl) {
+    targetEl.textContent = driveConfig.targetEmail || 'notehub3c2@gmail.com';
+  }
+  if (badge) {
+    if (driveConfig.url) {
+      badge.textContent = driveConfig.autoSync !== false ? 'Connected · Auto-Sync ON' : 'Connected · Manual';
+      badge.classList.add('is-active');
+    } else {
+      badge.textContent = 'Not Connected';
+      badge.classList.remove('is-active');
+    }
+  }
+  if (folderLink) {
+    if (driveConfig.rootFolderUrl) {
+      folderLink.href = driveConfig.rootFolderUrl;
+      folderLink.style.display = 'inline-flex';
+    } else {
+      folderLink.style.display = 'none';
+    }
+  }
+}
+
+async function postToDriveScript(payload) {
+  if (!driveConfig.url) throw new Error('Drive Web App URL not configured.');
+  const res = await fetch(driveConfig.url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify(payload)
+  });
+  if (!res.ok) throw new Error('Drive script HTTP ' + res.status);
+  const json = await res.json();
+  if (!json.success) throw new Error(json.error || 'Drive sync returned error');
+  if (json.rootFolderUrl && json.rootFolderUrl !== driveConfig.rootFolderUrl) {
+    driveConfig.rootFolderUrl = json.rootFolderUrl;
+    set(ref(db, 'portalConfig/driveBackup/rootFolderUrl'), json.rootFolderUrl).catch(() => {});
+    renderDriveConfigUI();
+  }
+  return json;
+}
+
+async function triggerAutoDriveSync(categories) {
+  if (!driveConfig.url || driveConfig.autoSync === false) return;
+  const includeSecret = !!document.getElementById('driveIncludeSecretToggle')?.checked;
+  const uniqueCats = [...new Set(categories || [])].filter(c => c && (includeSecret || c !== 'SECRETC'));
+  if (!uniqueCats.length) return;
+
+  for (const cat of uniqueCats) {
+    try {
+      await postToDriveScript({
+        action: 'syncCategory',
+        category: cat,
+        folderName: getCategoryFolderLabel(cat),
+        items: Array.isArray(dbData[cat]) ? dbData[cat] : []
+      });
+    } catch (err) {
+      console.warn('Auto Drive sync failed for ' + cat + ':', err);
+      showInlineFeedback('driveSyncFeedback', 'err', `Auto-sync error (${cat}): ${err.message}`);
+    }
+  }
+}
+
+window.saveDriveConfig = async function (silent = false) {
+  const urlInp = document.getElementById('driveWebhookUrl');
+  const autoToggle = document.getElementById('driveAutoSyncToggle');
+  const saveBtn = document.getElementById('saveDriveUrlBtn');
+  const rawUrl = (urlInp ? urlInp.value : '').trim();
+
+  if (rawUrl && !/^https:\/\/script\.google\.com\//i.test(rawUrl)) {
+    return showInlineFeedback('driveSyncFeedback', 'err', 'Please paste a valid https://script.google.com/.../exec Web App URL.');
+  }
+
+  if (saveBtn && !silent) {
+    saveBtn.disabled = true;
+    saveBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Saving...';
+  }
+  try {
+    const nextCfg = {
+      url: rawUrl,
+      autoSync: autoToggle ? !!autoToggle.checked : true,
+      targetEmail: 'notehub3c2@gmail.com',
+      rootFolderUrl: driveConfig.rootFolderUrl || ''
+    };
+    await set(ref(db, 'portalConfig/driveBackup'), nextCfg);
+    driveConfig = nextCfg;
+    renderDriveConfigUI();
+    if (!silent) {
+      showInlineFeedback(
+        'driveSyncFeedback',
+        'ok',
+        rawUrl ? 'Drive backup URL saved! Click Test or Backup All Now.' : 'Drive backup URL cleared.'
+      );
+    }
+  } catch (err) {
+    showInlineFeedback('driveSyncFeedback', 'err', 'Save failed: ' + err.message);
+  } finally {
+    if (saveBtn && !silent) {
+      saveBtn.disabled = false;
+      saveBtn.innerHTML = '<i class="fa-solid fa-floppy-disk"></i> Save';
+    }
+  }
+};
+
+window.testDriveConnection = async function () {
+  const urlInp = document.getElementById('driveWebhookUrl');
+  const testUrl = (urlInp ? urlInp.value : '').trim() || driveConfig.url;
+  if (!testUrl) {
+    return showInlineFeedback('driveSyncFeedback', 'err', 'Paste the Google Apps Script Web App URL first.');
+  }
+  const btn = document.getElementById('testDriveBtn');
+  if (btn) {
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Testing...';
+  }
+  try {
+    const res = await fetch(testUrl);
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const data = await res.json();
+    if (!data.success) throw new Error(data.error || 'Script returned error');
+
+    if (data.rootFolderUrl) {
+      driveConfig.rootFolderUrl = data.rootFolderUrl;
+      if (driveConfig.url === testUrl) {
+        set(ref(db, 'portalConfig/driveBackup/rootFolderUrl'), data.rootFolderUrl).catch(() => {});
+      }
+      renderDriveConfigUI();
+    }
+
+    const acctNote = data.matchesExpected === false
+      ? `Warning: Deployed under ${data.account} instead of notehub3c2@gmail.com!`
+      : `Connected to Drive folder "${data.rootFolder}" (${data.account || 'notehub3c2@gmail.com'}).`;
+    showInlineFeedback('driveSyncFeedback', data.matchesExpected === false ? 'err' : 'ok', acctNote);
+  } catch (err) {
+    showInlineFeedback('driveSyncFeedback', 'err', 'Connection test failed: ' + err.message);
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = '<i class="fa-solid fa-plug"></i> Test';
+    }
+  }
+};
+
+window.backupAllToDrive = async function () {
+  if (!driveConfig.url) {
+    return showInlineFeedback('driveSyncFeedback', 'err', 'Save your Google Apps Script Web App URL first (see Setup Guide below).');
+  }
+  const btn = document.getElementById('driveBackupAllBtn');
+  const includeSecret = !!document.getElementById('driveIncludeSecretToggle')?.checked;
+
+  const filteredData = {};
+  Object.entries(dbData || {}).forEach(([k, v]) => {
+    if (!Array.isArray(v)) return;
+    if (!includeSecret && (k === 'SECRETC' || /^secret/i.test(k))) return;
+    filteredData[k] = v;
+  });
+
+  if (btn) {
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Syncing All Subjects to Drive...';
+  }
+  showInlineFeedback('driveSyncFeedback', 'ok', 'Syncing folders & files to notehub3c2@gmail.com Google Drive...');
+
+  try {
+    const res = await postToDriveScript({
+      action: 'syncFullBackup',
+      portalData: filteredData,
+      folderNames: buildFolderNamesMap(filteredData),
+      fullSnapshot: {
+        exportedAt: new Date().toISOString(),
+        portalData: filteredData,
+        portalConfig: {
+          cards: cardLayout,
+          subjectMeta: subjectMeta,
+          autoOpenCard: currentAutoOpenCard || null
+        }
+      }
+    });
+
+    const results = Array.isArray(res.results) ? res.results : [];
+    const totalNew = results.reduce((s, r) => s + (r.newFilesSaved || 0), 0);
+    const totalExisting = results.reduce((s, r) => s + (r.existingFilesChecked || 0), 0);
+    const errCount = results.reduce((s, r) => s + ((r.errors && r.errors.length) || 0), 0);
+
+    showInlineFeedback(
+      'driveSyncFeedback',
+      errCount ? 'err' : 'ok',
+      `Done! Synced ${results.length} subject folders (${totalNew} new files saved, ${totalExisting} existing files verified${errCount ? ', ' + errCount + ' warnings' : ''}).`
+    );
+  } catch (err) {
+    showInlineFeedback('driveSyncFeedback', 'err', 'Drive backup failed: ' + err.message);
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = '<i class="fa-solid fa-cloud-arrow-up"></i> Backup All Subjects to Drive Now';
+    }
+  }
+};
+
+window.copyAppsScriptCode = async function () {
+  const btn = document.getElementById('copyGsBtn');
+  try {
+    const res = await fetch('./google-apps-script/DriveBackup.gs');
+    if (!res.ok) throw new Error('Could not load DriveBackup.gs');
+    const code = await res.text();
+    await navigator.clipboard.writeText(code);
+    if (btn) {
+      const old = btn.innerHTML;
+      btn.innerHTML = '<i class="fa-solid fa-check"></i> Copied DriveBackup.gs!';
+      setTimeout(() => { btn.innerHTML = old; }, 1800);
+    }
+    showInlineFeedback('driveSyncFeedback', 'ok', 'DriveBackup.gs copied! Paste it into script.google.com under notehub3c2@gmail.com.');
+  } catch (err) {
+    showInlineFeedback('driveSyncFeedback', 'err', 'Copy failed: open google-apps-script/DriveBackup.gs manually.');
+  }
+};
+
+function downloadTextFile(filename, content, mimeType) {
+  const blob = new Blob([content], { type: mimeType || 'text/plain;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+window.exportFullBackupJson = function () {
+  const dateTag = new Date().toISOString().slice(0, 10);
+  const backupObj = {
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    targetDriveAccount: driveConfig.targetEmail || 'notehub3c2@gmail.com',
+    portalData: dbData || {},
+    portalConfig: {
+      cards: cardLayout,
+      subjectMeta: subjectMeta,
+      autoOpenCard: currentAutoOpenCard || null
+    }
+  };
+  downloadTextFile(`cse57-portal-backup-${dateTag}.json`, JSON.stringify(backupObj, null, 2), 'application/json;charset=utf-8');
+  showInlineFeedback('localBackupFeedback', 'ok', `Downloaded cse57-portal-backup-${dateTag}.json`);
+};
+
+window.exportReadableArchive = function () {
+  const dateTag = new Date().toISOString().slice(0, 10);
+  const lines = [
+    'CSE-57 Section C — Subject & Serial Note Archive',
+    'Exported: ' + new Date().toISOString(),
+    '====================================================',
+    ''
+  ];
+
+  Object.entries(dbData || {}).forEach(([catKey, items]) => {
+    if (!Array.isArray(items) || items.length === 0) return;
+    const label = getCategoryFolderLabel(catKey);
+    lines.push(`### ${label} [${catKey}] (${items.length} items)`);
+    lines.push('----------------------------------------------------');
+    items.forEach((item, idx) => {
+      const serial = padSerial(idx + 1);
+      if (typeof item === 'string') {
+        lines.push(`#${serial} [legacy] ${item}`);
+      } else {
+        const t = (item.type || 'link').toUpperCase();
+        lines.push(`#${serial} [${t}] ${item.title || '(No Title)'}`);
+        lines.push(`    ${item.content || ''}`);
+      }
+    });
+    lines.push('');
+  });
+
+  downloadTextFile(`cse57-serial-notes-${dateTag}.txt`, lines.join('\n'), 'text/plain;charset=utf-8');
+  showInlineFeedback('localBackupFeedback', 'ok', `Downloaded cse57-serial-notes-${dateTag}.txt`);
+};
+
+window.importBackupJson = async function (input) {
+  const file = input && input.files && input.files[0];
+  if (!file) return;
+  try {
+    const raw = await file.text();
+    const parsed = JSON.parse(raw);
+    const restoredData = (parsed && parsed.portalData && typeof parsed.portalData === 'object')
+      ? parsed.portalData
+      : parsed;
+
+    if (!restoredData || typeof restoredData !== 'object' || Array.isArray(restoredData)) {
+      throw new Error('Invalid backup JSON format.');
+    }
+
+    const cats = Object.keys(restoredData).filter(k => Array.isArray(restoredData[k]));
+    const totalItems = cats.reduce((sum, k) => sum + restoredData[k].length, 0);
+    if (!cats.length) {
+      throw new Error('Backup file contains no portal categories.');
+    }
+
+    if (!confirm(`Restore ${totalItems} items across ${cats.length} categories into Firebase? Current portalData will be replaced.`)) {
+      input.value = '';
+      return;
+    }
+
+    await set(ref(db, 'portalData'), restoredData);
+    dbData = restoredData;
+
+    if (parsed && parsed.portalConfig && typeof parsed.portalConfig === 'object') {
+      if (Array.isArray(parsed.portalConfig.cards)) {
+        await set(ref(db, 'portalConfig/cards'), parsed.portalConfig.cards);
+      }
+      if (parsed.portalConfig.subjectMeta && typeof parsed.portalConfig.subjectMeta === 'object') {
+        await set(ref(db, 'portalConfig/subjectMeta'), parsed.portalConfig.subjectMeta);
+      }
+    }
+
+    window.renderItems();
+    showInlineFeedback('localBackupFeedback', 'ok', `Restored ${totalItems} items across ${cats.length} categories!`);
+  } catch (err) {
+    showInlineFeedback('localBackupFeedback', 'err', 'Restore failed: ' + err.message);
+  } finally {
+    input.value = '';
   }
 };

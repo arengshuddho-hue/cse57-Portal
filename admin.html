@@ -92,6 +92,9 @@
             <button class="dropdown-item" data-view-btn="autoopen" onclick="switchAdminView('autoopen')">
               <i class="fa-solid fa-up-right-from-square"></i> Startup Auto-Open Card
             </button>
+            <button class="dropdown-item" data-view-btn="backup" onclick="switchAdminView('backup')">
+              <i class="fa-brands fa-google-drive"></i> Backup &amp; Drive Archive
+            </button>
             <button class="dropdown-item" data-view-btn="security" onclick="switchAdminView('security')">
               <i class="fa-solid fa-lock"></i> Section C Password
             </button>
@@ -203,7 +206,7 @@
 
         <div style="margin-top: 14px; font-size: 0.78rem; color: var(--text-dim); display: flex; align-items: center; gap: 8px;">
           <i class="fa-solid fa-circle-info" style="color: var(--accent-blue);"></i>
-          <span>Resources, Card Layout, Subject Names, Startup Auto-Open &amp; Security tools are inside <strong style="color: var(--text-muted);">Options</strong> above.</span>
+          <span>Resources, Card Layout, Subject Names, Drive Backup &amp; Security tools are inside <strong style="color: var(--text-muted);">Options</strong> above.</span>
         </div>
       </section>
     </div>
@@ -297,10 +300,11 @@
 
       <!-- Current Items in Category List -->
       <div>
-        <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px;">
+        <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-bottom: 12px;">
           <div style="font-size: 0.9rem; font-weight: 600; color: var(--text-main);">
             <i class="fa-solid fa-list-check" style="color:var(--accent-blue)"></i> Existing Items in Selected Category
           </div>
+          <span style="font-size: 0.74rem; color: var(--text-dim);">Serial order (#01, #02...) · Use ↑ ↓ to reorder</span>
         </div>
         <div class="item-list" id="itemList"></div>
       </div>
@@ -405,7 +409,113 @@
     </section>
   </div>
 
-  <!-- VIEW 5: Section C Password -->
+  <!-- VIEW 6: Backup & Google Drive Archive -->
+  <div id="view-backup" class="admin-view admin-view-focused" style="display:none;">
+    <div class="view-topbar">
+      <button class="btn btn-secondary back-overview-btn" onclick="switchAdminView('overview')">
+        <i class="fa-solid fa-arrow-left"></i> Back to Overview
+      </button>
+      <span class="view-title-pill">Drive &amp; Backup</span>
+    </div>
+
+    <!-- Google Drive Subject Archive Card -->
+    <section class="admin-card">
+      <div class="card-header">
+        <div class="card-title">
+          <i class="fa-brands fa-google-drive"></i> Google Drive Subject Archive
+        </div>
+        <span class="card-badge" id="driveStatusBadge">Not Connected</span>
+      </div>
+      <div class="card-subtitle">
+        Automatically store uploaded files, links &amp; text notes inside <strong style="color:var(--text-main);">notehub3c2@gmail.com</strong> Google Drive under <strong style="color:var(--text-main);">CSE-57 Portal Archive / &lt;Subject&gt; /</strong> in serial order (<code>01_...</code>, <code>02_...</code>).
+      </div>
+
+      <div class="backup-panel">
+        <div class="backup-account-row">
+          <span><i class="fa-solid fa-envelope" style="color:var(--accent-blue);"></i> Target Drive Account:</span>
+          <strong id="driveTargetAccount">notehub3c2@gmail.com</strong>
+        </div>
+
+        <div class="form-group" style="margin-top:12px;">
+          <label for="driveWebhookUrl"><i class="fa-solid fa-link"></i> Google Apps Script Web App URL (deployed from notehub3c2@gmail.com)</label>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <input type="text" id="driveWebhookUrl" placeholder="https://script.google.com/macros/s/.../exec" style="flex:1; min-width:220px; font-size:0.84rem; padding:9px 12px;">
+            <button class="btn" id="saveDriveUrlBtn" onclick="saveDriveConfig()" style="padding:9px 14px; font-size:0.82rem;">
+              <i class="fa-solid fa-floppy-disk"></i> Save
+            </button>
+            <button class="btn btn-secondary" id="testDriveBtn" onclick="testDriveConnection()" style="padding:9px 14px; font-size:0.82rem;">
+              <i class="fa-solid fa-plug"></i> Test
+            </button>
+          </div>
+        </div>
+
+        <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; margin-bottom:14px;">
+          <label style="display:inline-flex; align-items:center; gap:8px; margin:0; cursor:pointer; font-size:0.83rem; color:var(--text-main);">
+            <input type="checkbox" id="driveAutoSyncToggle" checked onchange="saveDriveConfig(true)" style="width:auto;">
+            Auto-sync to Drive whenever items are added, edited, or reordered
+          </label>
+          <label style="display:inline-flex; align-items:center; gap:8px; margin:0; cursor:pointer; font-size:0.8rem; color:var(--text-muted);">
+            <input type="checkbox" id="driveIncludeSecretToggle" style="width:auto;">
+            Include Section C (Secret)
+          </label>
+        </div>
+
+        <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
+          <button class="btn" id="driveBackupAllBtn" onclick="backupAllToDrive()" style="padding:10px 18px; font-size:0.85rem;">
+            <i class="fa-solid fa-cloud-arrow-up"></i> Backup All Subjects to Drive Now
+          </button>
+          <a id="driveOpenFolderLink" href="#" target="_blank" class="btn btn-secondary" style="display:none; padding:10px 14px; font-size:0.84rem;">
+            <i class="fa-solid fa-folder-open"></i> Open Drive Folder
+          </a>
+        </div>
+
+        <div id="driveSyncFeedback" style="margin-top:12px; font-size:0.8rem; display:none;"></div>
+      </div>
+
+      <!-- 1-Time Setup Guide -->
+      <details class="setup-details">
+        <summary><i class="fa-solid fa-circle-question" style="color:var(--accent-blue);"></i> One-Time Setup Guide for notehub3c2@gmail.com (2 minutes)</summary>
+        <ol class="setup-steps">
+          <li>Sign in to <a href="https://script.google.com" target="_blank" style="color:var(--accent-blue);">script.google.com</a> using <strong>notehub3c2@gmail.com</strong> and click <strong>New project</strong>.</li>
+          <li>Copy the script below (or open <code>google-apps-script/DriveBackup.gs</code>), paste it in, and save.</li>
+          <li>Click <strong>Deploy → New deployment → Web app</strong>, set <strong>Execute as: Me (notehub3c2@gmail.com)</strong> and <strong>Who has access: Anyone</strong>, then authorize Drive access.</li>
+          <li>Paste the generated <code>.../exec</code> Web App URL above and click <strong>Save</strong> &amp; <strong>Test</strong>.</li>
+        </ol>
+        <button class="btn btn-secondary" id="copyGsBtn" onclick="copyAppsScriptCode()" style="padding:7px 14px; font-size:0.8rem;">
+          <i class="fa-solid fa-copy"></i> Copy DriveBackup.gs Code
+        </button>
+      </details>
+    </section>
+
+    <!-- Local Full Backup & Restore Card -->
+    <section class="admin-card">
+      <div class="card-header">
+        <div class="card-title">
+          <i class="fa-solid fa-shield-halved"></i> Local Backup &amp; Restore
+        </div>
+        <span class="card-badge">Instant</span>
+      </div>
+      <div class="card-subtitle">
+        Download a complete copy of all portal data &amp; settings or restore everything in one click.
+      </div>
+
+      <div class="backup-actions-grid">
+        <button class="btn" onclick="exportFullBackupJson()" style="padding:10px 14px; font-size:0.84rem;">
+          <i class="fa-solid fa-file-arrow-down"></i> Download Full JSON Backup
+        </button>
+        <button class="btn btn-secondary" onclick="exportReadableArchive()" style="padding:10px 14px; font-size:0.84rem;">
+          <i class="fa-solid fa-file-lines"></i> Download Serial Notes (.txt)
+        </button>
+        <label class="btn btn-secondary" style="padding:10px 14px; font-size:0.84rem; margin:0; cursor:pointer;">
+          <i class="fa-solid fa-file-arrow-up"></i> Restore from JSON
+          <input type="file" id="restoreJsonInput" accept=".json,application/json" style="display:none;" onchange="importBackupJson(this)">
+        </label>
+      </div>
+      <div id="localBackupFeedback" style="margin-top:12px; font-size:0.8rem; display:none;"></div>
+    </section>
+  </div>
+
+  <!-- VIEW 7: Section C Password -->
   <div id="view-security" class="admin-view admin-view-narrow" style="display:none;">
     <div class="view-topbar">
       <button class="btn btn-secondary back-overview-btn" onclick="switchAdminView('overview')">
