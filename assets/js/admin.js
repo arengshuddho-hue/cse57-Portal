@@ -48,10 +48,37 @@ const ALL_CARDS = [
   { id: 'CP',         name: 'Upcoming CP',        icon: 'fa-trophy',               cat: 'competitive' }
 ];
 
+const SUBJECT_DEFAULTS = {
+  DSA2:  { name: 'DSA 2',              code: 'CSE0613221/222', emoji: '🌳', icon: 'fa-sitemap' },
+  SE:    { name: 'Software Engg',      code: 'CSE0613225/226', emoji: '⚙️', icon: 'fa-diagram-project' },
+  MATH:  { name: 'Complex Variables',  code: 'MATH0541221',    emoji: '📐', icon: 'fa-square-root-variable' },
+  NUM:   { name: 'Numerical Methods',  code: 'CSE0541227',     emoji: '🔢', icon: 'fa-calculator' },
+  DCOM:  { name: 'Data Comm.',         code: 'CSE0612223',     emoji: '🌐', icon: 'fa-network-wired' },
+  IPLAB: { name: 'Internet Prog. Lab', code: 'CSE0613208',     emoji: '💻', icon: 'fa-globe' }
+};
+
 const AUTO_OPEN_EXCLUDED = new Set(['UPDATE']);
 let cardLayout = null;   // [{id, hidden}]
 let dragIndex = null;
 let currentAutoOpenCard = '';
+let subjectMeta = {};    // { [id]: { name, code } }
+
+function getCardDisplayName(cardId) {
+  const custom = subjectMeta && subjectMeta[cardId];
+  if (custom && custom.name) return custom.name;
+  const meta = ALL_CARDS.find(c => c.id === cardId);
+  return meta ? meta.name : cardId;
+}
+
+function showInlineFeedback(boxId, kind, message) {
+  const box = document.getElementById(boxId);
+  if (!box) return;
+  const color = kind === 'err' ? '#f87171' : '#34d399';
+  const icon = kind === 'err' ? 'fa-circle-exclamation' : 'fa-circle-check';
+  box.style.display = 'block';
+  box.style.color = color;
+  box.innerHTML = `<i class="fa-solid ${icon}"></i> ${escapeHtml(message)}`;
+}
 
 function getAutoOpenEligibleCards() {
   const source = Array.isArray(cardLayout)
@@ -64,16 +91,6 @@ function getAutoOpenEligibleCards() {
     .filter(Boolean);
 }
 
-function showAutoOpenFeedback(kind, message) {
-  const box = document.getElementById('autoOpenFeedback');
-  if (!box) return;
-  const color = kind === 'err' ? '#f87171' : '#34d399';
-  const icon = kind === 'err' ? 'fa-circle-exclamation' : 'fa-circle-check';
-  box.style.display = 'block';
-  box.style.color = color;
-  box.innerHTML = `<i class="fa-solid ${icon}"></i> ${escapeHtml(message)}`;
-}
-
 window.renderAutoOpenOptions = function (preserveDraft = false) {
   const select = document.getElementById('autoOpenCardSelect');
   const badge = document.getElementById('autoOpenStatusBadge');
@@ -84,7 +101,7 @@ window.renderAutoOpenOptions = function (preserveDraft = false) {
   const previousDraft = preserveDraft ? select.value : currentAutoOpenCard;
 
   select.innerHTML = '<option value="">Off (Normal Portal View)</option>' +
-    eligible.map(c => `<option value="${c.id}">${escapeHtml(c.name)}</option>`).join('');
+    eligible.map(c => `<option value="${c.id}">${escapeHtml(getCardDisplayName(c.id))}</option>`).join('');
 
   const canSelect = eligible.some(c => c.id === previousDraft);
   select.value = canSelect ? previousDraft : '';
@@ -92,7 +109,7 @@ window.renderAutoOpenOptions = function (preserveDraft = false) {
   const activeMeta = eligible.find(c => c.id === currentAutoOpenCard);
   if (badge) {
     if (activeMeta) {
-      badge.textContent = 'Active: ' + activeMeta.name;
+      badge.textContent = 'Active: ' + getCardDisplayName(activeMeta.id);
       badge.classList.add('is-active');
     } else {
       badge.textContent = 'Off';
@@ -118,15 +135,16 @@ async function persistAutoOpenCard(cardId) {
     currentAutoOpenCard = cardId || '';
     window.renderAutoOpenOptions(false);
     window.renderCardLayout();
-    const meta = ALL_CARDS.find(c => c.id === currentAutoOpenCard);
-    showAutoOpenFeedback(
+    const displayName = currentAutoOpenCard ? getCardDisplayName(currentAutoOpenCard) : '';
+    showInlineFeedback(
+      'autoOpenFeedback',
       'ok',
-      meta
-        ? `Saved! Portal khullei "${meta.name}" auto-open hobe.`
+      displayName
+        ? `Saved! Portal khullei "${displayName}" auto-open hobe.`
         : 'Auto-Open turned off. Normal portal view active.'
     );
   } catch (err) {
-    showAutoOpenFeedback('err', 'Save failed: ' + err.message);
+    showInlineFeedback('autoOpenFeedback', 'err', 'Save failed: ' + err.message);
   } finally {
     if (saveBtn) {
       saveBtn.disabled = false;
@@ -144,6 +162,116 @@ window.saveAutoOpenCard = function () {
 
 window.clearAutoOpenCard = function () {
   return persistAutoOpenCard('');
+};
+
+// ===== Editable Subject Card Names =====
+function syncSubjectOptionLabels() {
+  ['categorySelect', 'editItemCategory'].forEach(selectId => {
+    const sel = document.getElementById(selectId);
+    if (!sel) return;
+    Object.entries(SUBJECT_DEFAULTS).forEach(([id, def]) => {
+      const opt = sel.querySelector(`option[value="${id}"]`);
+      if (opt) {
+        opt.textContent = `${def.emoji} ${getCardDisplayName(id)}`;
+      }
+    });
+  });
+}
+
+window.renderSubjectEditor = function () {
+  const box = document.getElementById('subjectEditorList');
+  if (!box) return;
+
+  box.innerHTML = Object.entries(SUBJECT_DEFAULTS).map(([id, def]) => {
+    const saved = (subjectMeta && subjectMeta[id]) || {};
+    const nameVal = saved.name || def.name;
+    const codeVal = saved.code || def.code;
+    return `
+      <div class="subject-edit-row" data-subject-row="${id}">
+        <div class="subject-edit-meta">
+          <div class="layout-icon"><i class="fa-solid ${def.icon}"></i></div>
+          <span class="subject-id-tag">${id}</span>
+        </div>
+        <div class="subject-edit-fields">
+          <div class="subject-field-wrap">
+            <label for="subjName_${id}">Subject Name</label>
+            <input type="text" id="subjName_${id}" class="subject-name-input" data-subject-id="${id}" value="${escapeHtml(nameVal)}" maxlength="60" placeholder="${escapeHtml(def.name)}">
+          </div>
+          <div class="subject-field-wrap">
+            <label for="subjCode_${id}">Course Code</label>
+            <input type="text" id="subjCode_${id}" class="subject-code-input" data-subject-id="${id}" value="${escapeHtml(codeVal)}" maxlength="40" placeholder="${escapeHtml(def.code)}">
+          </div>
+        </div>
+      </div>`;
+  }).join('');
+};
+
+window.openSubjectEditor = function (subjectId) {
+  if (typeof window.switchAdminView === 'function') {
+    window.switchAdminView('subjects');
+  }
+  window.renderSubjectEditor();
+  const row = document.querySelector(`.subject-edit-row[data-subject-row="${subjectId}"]`);
+  const input = document.getElementById(`subjName_${subjectId}`);
+  if (row) {
+    row.classList.add('is-highlighted');
+    setTimeout(() => row.classList.remove('is-highlighted'), 1600);
+  }
+  if (input) {
+    setTimeout(() => {
+      input.focus();
+      input.select();
+    }, 60);
+  }
+};
+
+async function persistSubjectMeta(payload, successMsg) {
+  const btn = document.getElementById('saveSubjectsBtn');
+  if (btn) {
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Saving...';
+  }
+  try {
+    const valueToWrite = payload && Object.keys(payload).length ? payload : null;
+    await set(ref(db, 'portalConfig/subjectMeta'), valueToWrite);
+    subjectMeta = valueToWrite || {};
+    window.renderSubjectEditor();
+    window.renderCardLayout();
+    window.renderAutoOpenOptions(false);
+    syncSubjectOptionLabels();
+    showInlineFeedback('subjectEditorFeedback', 'ok', successMsg);
+  } catch (err) {
+    showInlineFeedback('subjectEditorFeedback', 'err', 'Save failed: ' + err.message);
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = '<i class="fa-solid fa-floppy-disk"></i> Save Names';
+    }
+  }
+}
+
+window.saveSubjectNames = function () {
+  const payload = {};
+  for (const [id, def] of Object.entries(SUBJECT_DEFAULTS)) {
+    const nameEl = document.getElementById(`subjName_${id}`);
+    const codeEl = document.getElementById(`subjCode_${id}`);
+    const name = (nameEl ? nameEl.value : def.name).trim();
+    const code = (codeEl ? codeEl.value : def.code).trim() || def.code;
+    if (!name) {
+      showInlineFeedback('subjectEditorFeedback', 'err', `Please enter a valid name for ${id}.`);
+      if (nameEl) nameEl.focus();
+      return;
+    }
+    if (name !== def.name || code !== def.code) {
+      payload[id] = { name, code };
+    }
+  }
+  return persistSubjectMeta(payload, 'Saved! User portal e subject names live update hoye jabe.');
+};
+
+window.resetSubjectNames = function () {
+  if (!confirm('Reset all subject card names and codes to defaults?')) return;
+  return persistSubjectMeta(null, 'All subject names reset to defaults.');
 };
 
 function buildLayoutFromConfig(saved) {
@@ -175,6 +303,8 @@ window.renderCardLayout = function () {
     if (!meta) return;
 
     const isAutoOpen = !entry.hidden && entry.id === currentAutoOpenCard;
+    const isSubject = meta.cat === 'subjects';
+    const displayName = getCardDisplayName(entry.id);
     const row = document.createElement('div');
     row.className = 'layout-row' + (entry.hidden ? ' is-hidden' : '');
     row.draggable = true;
@@ -183,9 +313,10 @@ window.renderCardLayout = function () {
     row.innerHTML = `
       <span class="layout-handle"><i class="fa-solid fa-grip-vertical"></i></span>
       <div class="layout-icon"><i class="fa-solid ${meta.icon}"></i></div>
-      <div class="layout-name">${meta.name}</div>
+      <div class="layout-name">${escapeHtml(displayName)}</div>
       ${isAutoOpen ? '<span class="layout-auto-badge"><i class="fa-solid fa-bolt"></i> Auto-Open</span>' : ''}
       <span class="layout-cat">${meta.cat}</span>
+      ${isSubject ? `<button class="layout-btn" title="Edit subject name" onclick="openSubjectEditor('${meta.id}')"><i class="fa-solid fa-pen"></i></button>` : ''}
       <button class="layout-btn" title="Move up" onclick="moveCard(${index}, -1)"><i class="fa-solid fa-arrow-up"></i></button>
       <button class="layout-btn" title="Move down" onclick="moveCard(${index}, 1)"><i class="fa-solid fa-arrow-down"></i></button>
       <button class="layout-btn ${entry.hidden ? 'eye-off' : 'eye-on'}" title="${entry.hidden ? 'Show' : 'Hide'}" onclick="toggleCardHidden(${index})">
@@ -366,6 +497,17 @@ onAuthStateChanged(auth, (user) => {
       currentAutoOpenCard = snap.exists() && snap.val() ? String(snap.val()) : '';
       window.renderAutoOpenOptions(false);
       window.renderCardLayout();
+    });
+
+    // Editable subject card names & codes
+    window.renderSubjectEditor();
+    onValue(ref(db, 'portalConfig/subjectMeta'), (snap) => {
+      const val = snap.val();
+      subjectMeta = (val && typeof val === 'object') ? val : {};
+      window.renderSubjectEditor();
+      window.renderCardLayout();
+      window.renderAutoOpenOptions(false);
+      syncSubjectOptionLabels();
     });
   } else {
     if (typeof window.switchAdminView === 'function') window.switchAdminView('overview');

@@ -86,6 +86,9 @@
             <button class="dropdown-item" data-view-btn="layout" onclick="switchAdminView('layout')">
               <i class="fa-solid fa-table-cells-large"></i> Card Layout & Visibility
             </button>
+            <button class="dropdown-item" data-view-btn="subjects" onclick="switchAdminView('subjects')">
+              <i class="fa-solid fa-pen-to-square"></i> Edit Subject Names
+            </button>
             <button class="dropdown-item" data-view-btn="autoopen" onclick="switchAdminView('autoopen')">
               <i class="fa-solid fa-up-right-from-square"></i> Startup Auto-Open Card
             </button>
@@ -200,7 +203,7 @@
 
         <div style="margin-top: 14px; font-size: 0.78rem; color: var(--text-dim); display: flex; align-items: center; gap: 8px;">
           <i class="fa-solid fa-circle-info" style="color: var(--accent-blue);"></i>
-          <span>Resources, Card Layout, Startup Auto-Open &amp; Security tools are inside <strong style="color: var(--text-muted);">Options</strong> above.</span>
+          <span>Resources, Card Layout, Subject Names, Startup Auto-Open &amp; Security tools are inside <strong style="color: var(--text-muted);">Options</strong> above.</span>
         </div>
       </section>
     </div>
@@ -334,7 +337,38 @@
     </section>
   </div>
 
-  <!-- VIEW 4: Startup Auto-Open Card -->
+  <!-- VIEW 4: Edit Subject Card Names -->
+  <div id="view-subjects" class="admin-view admin-view-focused" style="display:none;">
+    <div class="view-topbar">
+      <button class="btn btn-secondary back-overview-btn" onclick="switchAdminView('overview')">
+        <i class="fa-solid fa-arrow-left"></i> Back to Overview
+      </button>
+      <span class="view-title-pill">Subject Names</span>
+    </div>
+
+    <section class="admin-card">
+      <div class="card-header">
+        <div class="card-title">
+          <i class="fa-solid fa-pen-to-square"></i> Edit Subject Card Names
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button class="btn btn-secondary" style="padding:6px 12px; font-size:0.8rem;" onclick="resetSubjectNames()">
+            <i class="fa-solid fa-rotate-left"></i> Reset
+          </button>
+          <button class="btn" id="saveSubjectsBtn" style="padding:6px 14px; font-size:0.8rem;" onclick="saveSubjectNames()">
+            <i class="fa-solid fa-floppy-disk"></i> Save Names
+          </button>
+        </div>
+      </div>
+      <div class="card-subtitle">
+        Edit any subject card's title or course code. Changes update live on the user portal cards, modals, search, and quick menu.
+      </div>
+      <div id="subjectEditorList" class="subject-editor-list"></div>
+      <div id="subjectEditorFeedback" style="margin-top:12px; font-size:0.82rem; display:none;"></div>
+    </section>
+  </div>
+
+  <!-- VIEW 5: Startup Auto-Open Card -->
   <div id="view-autoopen" class="admin-view admin-view-narrow" style="display:none;">
     <div class="view-topbar">
       <button class="btn btn-secondary back-overview-btn" onclick="switchAdminView('overview')">

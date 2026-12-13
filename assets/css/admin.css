@@ -646,6 +646,84 @@ textarea {
   color: #f87171;
 }
 
+/* ===== Subject Name Editor ===== */
+.subject-editor-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.subject-edit-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  background: var(--bg-color);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.subject-edit-row:hover {
+  border-color: rgba(56, 189, 248, 0.28);
+}
+
+.subject-edit-row.is-highlighted {
+  border-color: var(--accent-blue);
+  box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.25);
+}
+
+.subject-edit-meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 100px;
+  flex-shrink: 0;
+}
+
+.subject-id-tag {
+  font-size: 0.72rem;
+  font-family: 'JetBrains Mono', monospace;
+  font-weight: 600;
+  color: var(--text-muted);
+  background: rgba(148, 163, 184, 0.1);
+  border: 1px solid var(--border-color);
+  padding: 3px 7px;
+  border-radius: 5px;
+}
+
+.subject-edit-fields {
+  display: grid;
+  grid-template-columns: 1.35fr 1fr;
+  gap: 10px;
+  flex: 1;
+  min-width: 0;
+}
+
+.subject-field-wrap label {
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  margin-bottom: 4px;
+  color: var(--text-dim);
+}
+
+.subject-field-wrap input {
+  padding: 9px 11px;
+  font-size: 0.86rem;
+}
+
+@media (max-width: 640px) {
+  .subject-edit-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+  .subject-edit-fields {
+    grid-template-columns: 1fr;
+  }
+}
+
 /* ===== Current Items List ===== */
 .item-list {
   display: flex;

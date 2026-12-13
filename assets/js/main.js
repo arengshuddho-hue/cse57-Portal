@@ -76,11 +76,103 @@ try {
   }
 } catch (e) {}
 
+// ===== Subject Metadata & Category Registry =====
+const CATEGORY_META = {
+  TICKER: { label: 'Info Ticker', icon: 'fa-bolt' },
+  DSA2: { label: 'DSA 2', icon: 'fa-sitemap' },
+  SE: { label: 'Software Engg', icon: 'fa-diagram-project' },
+  MATH: { label: 'Complex Variables', icon: 'fa-square-root-variable' },
+  NUM: { label: 'Numerical Methods', icon: 'fa-calculator' },
+  DCOM: { label: 'Data Communication', icon: 'fa-network-wired' },
+  IPLAB: { label: 'Internet Prog. Lab', icon: 'fa-globe' },
+  LINKS: { label: 'Reference Links', icon: 'fa-link' },
+  COURSES: { label: 'Upcoming Courses', icon: 'fa-graduation-cap' },
+  FACULTY: { label: 'Faculty List', icon: 'fa-chalkboard-user' },
+  CLASSROOM: { label: 'Classroom Code', icon: 'fa-hashtag' },
+  GCLASSROOM: { label: 'Google Classroom', icon: 'fa-chalkboard' },
+  GC_DSA_LAB: { label: 'DSA Lab', icon: 'fa-flask' },
+  GC_DSA_THEORY: { label: 'DSA II Theory', icon: 'fa-sitemap' },
+  GC_SE_THEORY: { label: 'SE Theory', icon: 'fa-diagram-project' },
+  GC_SE_LAB: { label: 'SE Lab', icon: 'fa-laptop-code' },
+  GC_DCOM_THEORY: { label: 'Data Comm Theory', icon: 'fa-network-wired' },
+  GC_IPLAB: { label: 'IP Lab', icon: 'fa-globe' },
+  CLSROUTINE: { label: 'Class Routine', icon: 'fa-table-list' },
+  HACKATHON: { label: 'Upcoming Hackathon', icon: 'fa-laptop-code' },
+  CP: { label: 'Upcoming CP', icon: 'fa-trophy' },
+  PQS: { label: 'PQ Solutions', icon: 'fa-scroll' },
+  ROUTINE: { label: 'Exam Routine', icon: 'fa-calendar-days' },
+  NOTES: { label: 'Notes', icon: 'fa-book-open' },
+  SUG: { label: 'Suggestions', icon: 'fa-lightbulb' },
+  BOOKS: { label: 'Books', icon: 'fa-book' }
+};
+
+const SUBJECT_META_CACHE_KEY = 'cse57_subject_meta';
+const SUBJECT_DEFAULTS = {
+  DSA2:  { name: 'DSA 2',              modalName: 'DSA 2',              code: 'CSE0613221/222' },
+  SE:    { name: 'Software Engg',      modalName: 'Software Engg',      code: 'CSE0613225/226' },
+  MATH:  { name: 'Complex Variables',  modalName: 'Complex Variables',  code: 'MATH0541221' },
+  NUM:   { name: 'Numerical Methods',  modalName: 'Numerical Methods',  code: 'CSE0541227' },
+  DCOM:  { name: 'Data Comm.',         modalName: 'Data Communication', code: 'CSE0612223' },
+  IPLAB: { name: 'Internet Prog. Lab', modalName: 'Internet Prog. Lab', code: 'CSE0613208' }
+};
+let currentSubjectMeta = {};
+let notifications = [];
+let notifLastSeen = parseInt(localStorage.getItem('cse57_notif_last_seen') || '0', 10);
+
+function applySubjectMeta(meta) {
+  currentSubjectMeta = (meta && typeof meta === 'object') ? meta : {};
+
+  Object.entries(SUBJECT_DEFAULTS).forEach(([id, def]) => {
+    const custom = currentSubjectMeta[id];
+    const cardName = (custom && custom.name) ? String(custom.name) : def.name;
+    const cardCode = (custom && custom.code) ? String(custom.code) : def.code;
+
+    const cardEl = document.querySelector(`#mainGrid .card[data-id="${id}"]`);
+    if (cardEl) {
+      const nameEl = cardEl.querySelector('.name');
+      const codeEl = cardEl.querySelector('.code');
+      if (nameEl) nameEl.textContent = cardName;
+      if (codeEl) codeEl.textContent = cardCode;
+    }
+
+    document.querySelectorAll('#quickbarPanel a[onclick]').forEach(a => {
+      const attr = a.getAttribute('onclick') || '';
+      if (attr.includes(`'${id}'`)) {
+        const iconEl = a.querySelector('i');
+        a.innerHTML = '';
+        if (iconEl) a.appendChild(iconEl);
+        a.appendChild(document.createTextNode(' ' + cardName));
+      }
+    });
+
+    if (CATEGORY_META[id]) {
+      CATEGORY_META[id].label = (custom && custom.name) ? String(custom.name) : def.modalName;
+    }
+  });
+
+  if (typeof renderNotifications === 'function' && Array.isArray(notifications) && notifications.length) {
+    renderNotifications();
+  }
+}
+
+try {
+  const cachedSubjectMeta = localStorage.getItem(SUBJECT_META_CACHE_KEY);
+  if (cachedSubjectMeta) {
+    const parsedMeta = JSON.parse(cachedSubjectMeta);
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', () => applySubjectMeta(parsedMeta));
+    } else {
+      applySubjectMeta(parsedMeta);
+    }
+  }
+} catch (e) {}
+
 // ===== Startup Auto-Open Card State =====
 const AUTO_OPEN_CACHE_KEY = 'cse57_auto_open_card';
 let liveConfigCardsReady = false;
 let liveAutoOpenReady = false;
 let livePortalDataReady = false;
+let liveSubjectMetaReady = false;
 let autoOpenCardId = '';
 let hasAutoOpenedOnLoad = false;
 
@@ -101,7 +193,7 @@ function openCardById(cardId) {
 
 function tryAutoOpenCard() {
   if (hasAutoOpenedOnLoad) return;
-  if (!liveConfigCardsReady || !liveAutoOpenReady || !livePortalDataReady) return;
+  if (!liveConfigCardsReady || !liveAutoOpenReady || !livePortalDataReady || !liveSubjectMetaReady) return;
 
   const trigger = () => {
     if (hasAutoOpenedOnLoad) return;
@@ -126,6 +218,25 @@ onValue(ref(db, 'portalConfig/cards'), (snap) => {
     try { localStorage.setItem(LAYOUT_CACHE_KEY, JSON.stringify(layout)); } catch (e) {}
   }
   liveConfigCardsReady = true;
+  tryAutoOpenCard();
+});
+
+onValue(ref(db, 'portalConfig/subjectMeta'), (snap) => {
+  const meta = snap.val();
+  const apply = () => applySubjectMeta(meta);
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', apply, { once: true });
+  } else {
+    apply();
+  }
+  try {
+    if (meta && typeof meta === 'object') {
+      localStorage.setItem(SUBJECT_META_CACHE_KEY, JSON.stringify(meta));
+    } else {
+      localStorage.removeItem(SUBJECT_META_CACHE_KEY);
+    }
+  } catch (e) {}
+  liveSubjectMetaReady = true;
   tryAutoOpenCard();
 });
 
@@ -332,6 +443,13 @@ window.openClassroomHub = function(){
   document.body.style.overflow = 'hidden';
 }
 window.open_modal = function(name, code, key, icon){
+  const subjDef = SUBJECT_DEFAULTS[key];
+  const subjCustom = currentSubjectMeta[key];
+  if (subjDef && subjCustom && (name === subjDef.name || name === subjDef.modalName)) {
+    if (subjCustom.name) name = subjCustom.name;
+    if (subjCustom.code) code = subjCustom.code;
+  }
+
   document.getElementById('m-title').textContent = name;
   document.getElementById('m-code').textContent = code;
   document.getElementById('m-icon').className = 'fa-solid ' + (icon || 'fa-file');
@@ -454,7 +572,14 @@ function getSearchIndex(){
     const onclickStr = card.getAttribute('onclick') || '';
     const m = onclickStr.match(/open_modal\('([^']*)','([^']*)','([^']*)','([^']*)'\)/);
     if(m){
-      index.push({ name: m[1], code: m[2], key: m[3], icon: m[4] });
+      const key = m[3];
+      const custom = currentSubjectMeta[key];
+      index.push({
+        name: (custom && custom.name) ? custom.name : m[1],
+        code: (custom && custom.code) ? custom.code : m[2],
+        key,
+        icon: m[4]
+      });
     }
   });
   return index;
@@ -541,8 +666,8 @@ window.paletteSearch = function(query){
          onclick="chooseMatch(${i})">
       <div class="fi"><i class="fa-solid ${item.icon}"></i></div>
       <div class="palette-row-text">
-        <div class="palette-row-name">${item.name}</div>
-        <div class="palette-row-code">${item.code}</div>
+        <div class="palette-row-name">${escapeHtml(item.name)}</div>
+        <div class="palette-row-code">${escapeHtml(item.code)}</div>
       </div>
       <i class="fa-solid fa-arrow-right palette-row-arrow"></i>
     </div>
@@ -1097,38 +1222,6 @@ document.addEventListener('keydown', e => {
   }
 });
 
-const CATEGORY_META = {
-  TICKER: { label: 'Info Ticker', icon: 'fa-bolt' },
-  DSA2: { label: 'DSA 2', icon: 'fa-sitemap' },
-  SE: { label: 'Software Engg', icon: 'fa-diagram-project' },
-  MATH: { label: 'Complex Variables', icon: 'fa-square-root-variable' },
-  NUM: { label: 'Numerical Methods', icon: 'fa-calculator' },
-  DCOM: { label: 'Data Communication', icon: 'fa-network-wired' },
-  IPLAB: { label: 'Internet Prog. Lab', icon: 'fa-globe' },
-  LINKS: { label: 'Reference Links', icon: 'fa-link' },
-  COURSES: { label: 'Upcoming Courses', icon: 'fa-graduation-cap' },
-  FACULTY: { label: 'Faculty List', icon: 'fa-chalkboard-user' },
-  CLASSROOM: { label: 'Classroom Code', icon: 'fa-hashtag' },
-  GCLASSROOM: { label: 'Google Classroom', icon: 'fa-chalkboard' },
-  GC_DSA_LAB: { label: 'DSA Lab', icon: 'fa-flask' },
-  GC_DSA_THEORY: { label: 'DSA II Theory', icon: 'fa-sitemap' },
-  GC_SE_THEORY: { label: 'SE Theory', icon: 'fa-diagram-project' },
-  GC_SE_LAB: { label: 'SE Lab', icon: 'fa-laptop-code' },
-  GC_DCOM_THEORY: { label: 'Data Comm Theory', icon: 'fa-network-wired' },
-  GC_IPLAB: { label: 'IP Lab', icon: 'fa-globe' },
-  CLSROUTINE: { label: 'Class Routine', icon: 'fa-table-list' },
-  HACKATHON: { label: 'Upcoming Hackathon', icon: 'fa-laptop-code' },
-  CP: { label: 'Upcoming CP', icon: 'fa-trophy' },
-  PQS: { label: 'PQ Solutions', icon: 'fa-scroll' },
-  ROUTINE: { label: 'Exam Routine', icon: 'fa-calendar-days' },
-  NOTES: { label: 'Notes', icon: 'fa-book-open' },
-  SUG: { label: 'Suggestions', icon: 'fa-lightbulb' },
-  BOOKS: { label: 'Books', icon: 'fa-book' }
-};
-
-let notifications = [];
-let notifLastSeen = parseInt(localStorage.getItem('cse57_notif_last_seen') || '0', 10);
-
 onValue(ref(db, 'notifications'), (snapshot) => {
   const val = snapshot.val() || {};
   notifications = Object.entries(val)
@@ -1193,7 +1286,9 @@ window.openNotification = function(category){
   closeNotifDropdown();
   if (category === 'TICKER') return;
   const meta = CATEGORY_META[category] || { label: category, icon: 'fa-file' };
-  window.open_modal(meta.label, meta.label, category, meta.icon);
+  const custom = currentSubjectMeta[category];
+  const subLabel = (custom && custom.code) ? custom.code : meta.label;
+  window.open_modal(meta.label, subLabel, category, meta.icon);
 }
 
 window.toggleNotifDropdown = function(){
